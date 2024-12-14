@@ -54,7 +54,7 @@ int main(int argc, char* argv[])
         settings.setValue("gateId", QString::fromLocal8Bit(value));
     }
     if(settings.value("rendezvousHost").isNull())
-        settings.setValue("rendezvousHost", "127.0.0.1");
+        settings.setValue("rendezvousHost", RENDEZVOUS_HOST);
     if(settings.value("rendezvousPort").isNull())
         settings.setValue("rendezvousPort", RENDEZVOUS_PORT);
 
