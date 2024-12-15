@@ -27,6 +27,10 @@ esac
 opts="-avr -ztu -h --info=progress2 -e 'ssh -p ${RENDEZVOUS_PORT_SSH}'"
 
 if [[ "$do_outAndroid" == "yes" ]]; then
+    cmd="ssh -p ${RENDEZVOUS_PORT_SSH} nmgw@${RENDEZVOUS_HOST} mkdir -p /home/nmgw/binaries/$(date +%4Y-%m-%d)"
+    echo sync local to remote: $cmd
+    sh -c "$cmd"
+
     cmd="rsync $opts ./bin/{entry,gate}.apk nmgw@${RENDEZVOUS_HOST}:/home/nmgw/binaries/$(date +%4Y-%m-%d)/bin/"
     echo sync local to remote: $cmd
     sh -c "$cmd"
