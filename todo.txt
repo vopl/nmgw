@@ -33,3 +33,9 @@ qt 6.4.3
 android 7
     ndk 24
     platform 26
+
+
+qt 6.8.3
+android 19
+    ndk 26
+    platform 23
