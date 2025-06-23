@@ -43,7 +43,11 @@ int main(int argc, char* argv[])
     {
         if (ec)
             return;
+#ifdef _WIN32
+        LOGI("signal " << signo << " " << ec);
+#else
         LOGI("signal " << strsignal(signo) << " " << ec);
+#endif
         sigPromise.set_value();
     });
 

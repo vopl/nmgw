@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.13)
 project(nmgw VERSION 0.0.0)
 
+if(WIN32)
+    include_directories("C:/Qt/Tools/OpenSSLv3/Win_x64/include")
+    link_libraries("-LC:/Qt/Tools/OpenSSLv3/Win_x64/lib -lws2_32 -lmswsock")
+    include_directories("C:/dev/boost_1_88_0")
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin)
 
