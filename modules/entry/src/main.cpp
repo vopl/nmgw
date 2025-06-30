@@ -77,7 +77,7 @@ int main(int argc, char* argv[])
         {
             rvzClient.actualizeEntry(common::EntryId{entryId});
             rvzClient.actualizeRendezvous(std::move(host), std::move(port));
-            socks5Server.setGateId(common::GateId{gateId});
+            socks5Server.setup(gateId, "127.0.0.1:1080");
         });
     };
     actualizeRvzClient();

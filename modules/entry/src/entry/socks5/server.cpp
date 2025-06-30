@@ -72,9 +72,33 @@ namespace entry::socks5
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
-    void Server::setGateId(const common::GateId& gateId)
+    void Server::setup(std::string_view gateId, std::string_view endpoint)
     {
-        _gateId = gateId;
+        _gateId = common::GateId{std::string{gateId}};
+
+        static const std::regex rex(R"(^([\w.-]+(?:\.[\w\.-]+)+):([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$)");
+        std::match_results<std::string_view::const_iterator> rexMatch;
+        if(!std::regex_match(endpoint.begin(), endpoint.end(), rexMatch, rex))
+        {
+            LOGE("bad endpoint: " << std::quoted(endpoint));
+            _host.clear();
+            _port.clear();
+            stop();
+            return;
+        }
+
+        if(_host != rexMatch[1] || _port != rexMatch[2])
+        {
+            _host = rexMatch[1];
+            _port = rexMatch[2];
+
+            if(_started)
+            {
+                stop();
+                start();
+            }
+        }
+
         sessions().for_each([&](const SessionPtr& session)
         {
             session->setGateId(_gateId);
@@ -84,12 +108,14 @@ namespace entry::socks5
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     void Server::start()
     {
-        Base::start("0.0.0.0", 1080);
+        _started = true;
+        Base::start(_host, _port);
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     void Server::stop()
     {
+        _started = false;
         Base::post([&]
         {
             Base::stop();

@@ -15,12 +15,15 @@ namespace entry::socks5
         ~Server();
 
         void setRvzClient(RvzClient* rvzClient);
-        void setGateId(const common::GateId& gateId);
+        void setup(std::string_view gateId, std::string_view endpoint);
         void start();
         void stop();
 
     private:
         RvzClient*      _rvzClient{};
+        std::string     _host;
+        std::string     _port;
         common::GateId  _gateId;
+        bool            _started{};
     };
 }
