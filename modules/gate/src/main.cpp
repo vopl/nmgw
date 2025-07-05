@@ -7,7 +7,7 @@
 #include <QRandomGenerator>
 #include "gate/rvzClient.hpp"
 #include "gate/socks5/server.hpp"
-#include "gate/guiTalk.hpp"
+#include "gate/gui/talk.hpp"
 #include "utils.hpp"
 #include <cstring>
 
@@ -41,7 +41,7 @@ int main(int argc, char* argv[])
     QCoreApplication::setOrganizationDomain("vopl");
     QCoreApplication::setApplicationName("nmgw-gate");
 
-    gate::GuiTalk guiTalk;
+    gate::gui::Talk guiTalk;
 
     QSettings settings;
 
@@ -78,7 +78,7 @@ int main(int argc, char* argv[])
     };
     actualizeRvzClient();
 
-    QObject::connect(&guiTalk, &gate::GuiTalk::applyStateRequested, [&]
+    QObject::connect(&guiTalk, &gate::gui::Talk::applyStateRequested, [&]
     {
         settings.setValue("gateId", guiTalk.getGateId());
         settings.setValue("rendezvousHost", guiTalk.getRendezvousHost());
