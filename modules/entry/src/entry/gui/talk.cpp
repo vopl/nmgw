@@ -5,6 +5,7 @@ namespace entry::gui
 {
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     Talk::Talk()
+        : _bridgesModel{ new BridgesModel{this} }
     {
     }
 
@@ -113,5 +114,11 @@ namespace entry::gui
             _gateIds = value;
             gateIdsChanged();
         }
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    BridgesModel* Talk::getBridgesModel()
+    {
+        return _bridgesModel;
     }
 }

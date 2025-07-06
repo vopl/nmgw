@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 Window {
-    width: 411
+    width: 720
     height: 731
     visible: true
     title: qsTr("nmgw entry")
@@ -12,53 +12,113 @@ Window {
         anchors.fill: parent
         spacing: 6
 
-         GridLayout {
-             Layout.fillWidth: true
-             columns: 2
-             Text { text: "this entry id:" }    TextField { id: entryId;        text: cppTalk.entryId;          color: cppTalk.entryId        == text ? palette.text : "darkred";    Layout.fillWidth: true;}
-             Text { text: "renzvous IP:" }      TextField { id: rendezvousHost; text: cppTalk.rendezvousHost;   color: cppTalk.rendezvousHost == text ? palette.text : "darkred";    Layout.fillWidth: true;}
-             Text { text: "port:" }             TextField { id: rendezvousPort; text: cppTalk.rendezvousPort;   color: cppTalk.rendezvousPort == text ? palette.text : "darkred";    Layout.fillWidth: true;}
-             Text { text: "remote gate id:" }   TextField { id: gateId;         text: cppTalk.gateId;           color: cppTalk.gateId         == text ? palette.text : "darkred";    Layout.fillWidth: true;}
-         }
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            Text { text: "this entry id:" }    TextField { id: entryId;        text: cppTalk.entryId;          color: cppTalk.entryId        == text ? palette.text : "darkred";    Layout.fillWidth: true;}
+            Text { text: "renzvous IP:" }      TextField { id: rendezvousHost; text: cppTalk.rendezvousHost;   color: cppTalk.rendezvousHost == text ? palette.text : "darkred";    Layout.fillWidth: true;}
+            Text { text: "port:" }             TextField { id: rendezvousPort; text: cppTalk.rendezvousPort;   color: cppTalk.rendezvousPort == text ? palette.text : "darkred";    Layout.fillWidth: true;}
+        }
 
-         Button {
-             Layout.fillWidth: true
-             text: "apply"
-             onClicked: {
-                 cppTalk.entryId        = entryId.text
-                 cppTalk.rendezvousHost = rendezvousHost.text
-                 cppTalk.rendezvousPort = rendezvousPort.text
-                 cppTalk.gateId         = gateId.text
+        Button {
+            Layout.fillWidth: true
+            text: "apply"
+            onClicked: {
+                cppTalk.entryId        = entryId.text
+                cppTalk.rendezvousHost = rendezvousHost.text
+                cppTalk.rendezvousPort = rendezvousPort.text
+                cppTalk.applyStateRequested()
+            }
+        }
 
-                 cppTalk.applyStateRequested()
-             }
-         }
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            Text { text: "rendezvous connectivity:" } Label { Layout.fillWidth: true; text: cppTalk.rendezvousConnectivity }
+        }
 
-         GridLayout {
-             Layout.fillWidth: true
-             columns: 2
-             Text { text: "rendezvous connectivity:" } Label { Layout.fillWidth: true; text: cppTalk.rendezvousConnectivity }
-         }
+        ListView {
+            id: bridgesListView
+            Layout.fillWidth: true
+            Layout.fillHeight: true
 
-         ListView {
-             id: gatesList
-             Layout.fillHeight: true
+            model: cppTalk.bridgesModel
+            clip: true
+            //interactive:false
+            //Current item
+            move: Transition {
+                NumberAnimation { property: "y"; duration: 100 }
+            }
+            //Items to be exchanged
+            moveDisplaced: Transition {
+                NumberAnimation { property: "y"; duration: 250 }
+            }
+            delegate: Rectangle {
+                id: bridgeDelegate
 
-             flickableDirection: Flickable.AutoFlickDirection
-
-             model: cppTalk.gateIds
-             delegate: RowLayout {
-                 Button {
-                     text: "use";
-                     implicitWidth: implicitContentWidth + leftPadding + rightPadding
-                     onClicked: gateId.text = modelData
-                 }
-                 Text {
-                     text: modelData;
-                     color: gateId.text==modelData ? "darkgreen" : palette.text
-                 }
-             }
-         }
+                width: ListView.view.width
+                height: bridgeRow.implicitHeight
+                border.color: palette.dark
+                color: mouse_area.pressed ? palette.dark : palette.base
+                z: mouse_area.pressed?10:1
+                MouseArea {
+                    id: mouse_area
+                    anchors.fill: parent
+                    //Prevent the event of being stolen by the view
+                    preventStealing: true
+                    onPositionChanged: {
+                        //item in view position + mouse position in item, judge whether it is dragged to other item, if yes, exchange the two
+                        var other_index = bridgesListView.indexAt(mouse_area.mouseX + bridgeDelegate.x, mouse_area.mouseY + bridgeDelegate.y);
+                        if (other_index !== -1 && pressed) {
+                            if (index !== other_index) {
+                                cppTalk.bridgesModel.move(index, other_index, 1);
+                            }
+                        }
+                    }
+                }
+                RowLayout {
+                    id: bridgeRow
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    spacing: 5
+                    Rectangle {
+                        height: enableCheckbox.height
+                        width: height
+                        color: "#00000000"
+                        Rectangle {
+                            anchors.centerIn: parent
+                            height: parent.height * 0.8
+                            width: parent.width * 0.8
+                            color: palette.dark
+                        }
+                    }
+                    CheckBox {
+                        id: enableCheckbox
+                        Layout.alignment: Qt.AlignVCenter
+                        checked: modelData.enabled
+                        text: "enable"
+                        onClicked: {
+                            modelData.enabled = checked
+                        }
+                    }
+                    TextField {
+                        id: gateIdText
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.fillWidth: true
+                        text: modelData.gateId
+                    }
+                    TextField {
+                        id: entrypointText
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.fillWidth: true
+                        text: modelData.endpoint
+                    }
+                    Button {
+                        text: "del"
+                    }
+                }
+            }
+        }
     }
 
     Connections {
@@ -71,9 +131,6 @@ Window {
         }
         function onRendezvousPortChanged() {
             rendezvousPort.text = cppTalk.rendezvousPort
-        }
-        function onGateIdChanged() {
-            gateId.text = cppTalk.gateId
         }
     }
 

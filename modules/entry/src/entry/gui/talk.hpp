@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include "bridgesModel.hpp"
 
 namespace entry::gui
 {
@@ -14,6 +15,8 @@ namespace entry::gui
         Q_PROPERTY(QString rendezvousConnectivity READ getRendezvousConnectivity WRITE setRendezvousConnectivity NOTIFY rendezvousConnectivityChanged FINAL)
 
         Q_PROPERTY(QStringList gateIds            READ getGateIds                WRITE setGateIds                NOTIFY gateIdsChanged                FINAL)
+
+        Q_PROPERTY(BridgesModel* bridgesModel    READ getBridgesModel NOTIFY bridgesModelChanged FINAL);
 
     public:
         Talk();
@@ -41,6 +44,8 @@ namespace entry::gui
         QStringList getGateIds() const;
         void setGateIds(const QStringList& value);
 
+        BridgesModel* getBridgesModel();
+
     signals:
         void applyStateRequested();
         void entryIdChanged();
@@ -49,6 +54,7 @@ namespace entry::gui
         void rendezvousPortChanged();
         void rendezvousConnectivityChanged();
         void gateIdsChanged();
+        void bridgesModelChanged();
 
     private:
         QString     _entryId;
@@ -57,5 +63,7 @@ namespace entry::gui
         QString     _rendezvousPort;
         QString     _rendezvousConnectivity;
         QStringList _gateIds;
+
+        BridgesModel* _bridgesModel;
     };
 }
