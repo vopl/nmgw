@@ -71,9 +71,12 @@ Window {
                         var other_index = bridgesListView.indexAt(mouse_area.mouseX + bridgeDelegate.x, mouse_area.mouseY + bridgeDelegate.y);
                         if (other_index !== -1 && pressed) {
                             if (index !== other_index) {
-                                cppTalk.bridgesModel.move(index, other_index, 1);
+                                cppTalk.bridgesModel.move(index, other_index);
                             }
                         }
+                    }
+                    onReleased: {
+                        cppTalk.storeBridges();
                     }
                 }
                 RowLayout {
@@ -99,6 +102,7 @@ Window {
                         text: "enable"
                         onClicked: {
                             modelData.enabled = checked
+                            cppTalk.storeBridges();
                         }
                     }
                     TextField {
@@ -115,6 +119,10 @@ Window {
                     }
                     Button {
                         text: "del"
+                        onClicked: {
+                            cppTalk.bridgesModel.remove(index);
+                            cppTalk.storeBridges();
+                        }
                     }
                 }
             }

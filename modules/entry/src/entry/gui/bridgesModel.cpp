@@ -23,6 +23,24 @@ namespace entry::gui
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    QList<Bridge*> BridgesModel::getList() const
+    {
+        return _list;
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void BridgesModel::resize(int count)
+    {
+        while(_list.size() < count)
+            _list.push_back(new Bridge);
+        while(_list.size() > count)
+        {
+            delete _list.back();
+            _list.pop_back();
+        }
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     int BridgesModel::rowCount(const QModelIndex& parent) const
     {
         return _list.count();
@@ -61,10 +79,29 @@ namespace entry::gui
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
-    void BridgesModel::move(int srcIndex, int dstIndex, int count)
+    void BridgesModel::move(int srcIndex, int dstIndex)
     {
         if(dstIndex > srcIndex)
-            dstIndex += count;
-        moveRows({}, srcIndex, count, {}, dstIndex);
+            dstIndex += 1;
+        moveRows({}, srcIndex, 1, {}, dstIndex);
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    bool BridgesModel::removeRows(int row, int count, const QModelIndex &parent)
+    {
+        Q_ASSERT(1 == count);
+        if(row >= _list.count())
+            return false;
+        beginRemoveRows(parent, row, row+count-1);
+        delete _list[row];
+        _list.remove(row);
+        endRemoveRows();
+        return true;
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void BridgesModel::remove(int index)
+    {
+        removeRows(index, 1, {});
     }
 }

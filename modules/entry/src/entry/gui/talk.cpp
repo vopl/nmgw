@@ -15,6 +15,18 @@ namespace entry::gui
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Talk::storeBridges()
+    {
+        storeBridgesRequested();
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Talk::deleteBridge(int index)
+    {
+
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     void Talk::closing()
     {
         QCoreApplication::quit();
@@ -117,8 +129,21 @@ namespace entry::gui
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
-    BridgesModel* Talk::getBridgesModel()
+    BridgesModel* Talk::getBridgesModel() const
     {
         return _bridgesModel;
     }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Talk::resizeBridges(int count)
+    {
+        return _bridgesModel->resize(count);
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    QList<Bridge*> Talk::getBridges() const
+    {
+        return _bridgesModel->getList();
+    }
+
 }

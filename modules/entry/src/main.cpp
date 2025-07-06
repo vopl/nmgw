@@ -91,6 +91,32 @@ int main(int argc, char* argv[])
         actualizeRvzClient();
     });
 
+    {
+        guiTalk.resizeBridges(settings.beginReadArray("bridges"));
+        QList<entry::gui::Bridge*> bridges = guiTalk.getBridges();
+        for (qsizetype i = 0; i < bridges.size(); ++i) {
+            settings.setArrayIndex(i);
+            bridges.at(i)->setGateId(settings.value("gateId").toString());
+            bridges.at(i)->setEndpoint(settings.value("endpoint").toString());
+            bridges.at(i)->setEnabled(settings.value("enabled").toBool());
+        }
+        settings.endArray();
+    }
+
+    QObject::connect(&guiTalk, &entry::gui::Talk::storeBridgesRequested, [&]
+    {
+        settings.remove("bridges");
+        settings.beginWriteArray("bridges");
+        QList<entry::gui::Bridge*> bridges = guiTalk.getBridges();
+        for (qsizetype i = 0; i < bridges.size(); ++i) {
+            settings.setArrayIndex(i);
+            settings.setValue("gateId", bridges.at(i)->getGateId());
+            settings.setValue("endpoint", bridges.at(i)->getEndpoint());
+            settings.setValue("enabled", bridges.at(i)->getEnabled());
+        }
+        settings.endArray();
+    });
+
     rvzClient.subscribeOnConnect([&](asio::error_code ec)
     {
         if (ec)

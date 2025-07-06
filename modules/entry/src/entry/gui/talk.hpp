@@ -16,13 +16,15 @@ namespace entry::gui
 
         Q_PROPERTY(QStringList gateIds            READ getGateIds                WRITE setGateIds                NOTIFY gateIdsChanged                FINAL)
 
-        Q_PROPERTY(BridgesModel* bridgesModel    READ getBridgesModel NOTIFY bridgesModelChanged FINAL);
+        Q_PROPERTY(BridgesModel* bridgesModel     READ getBridgesModel                                           NOTIFY bridgesModelChanged           FINAL);
 
     public:
         Talk();
         ~Talk();
 
     public:
+        Q_INVOKABLE void storeBridges();
+        Q_INVOKABLE void deleteBridge(int index);
         Q_INVOKABLE void closing();
 
     public:
@@ -44,10 +46,13 @@ namespace entry::gui
         QStringList getGateIds() const;
         void setGateIds(const QStringList& value);
 
-        BridgesModel* getBridgesModel();
+        BridgesModel* getBridgesModel() const;
+        void resizeBridges(int count);
+        QList<Bridge*> getBridges() const;
 
     signals:
         void applyStateRequested();
+        void storeBridgesRequested();
         void entryIdChanged();
         void gateIdChanged();
         void rendezvousHostChanged();

@@ -14,12 +14,17 @@ namespace entry::gui
         explicit BridgesModel(QObject *parent = nullptr);
         ~BridgesModel();
 
+        QList<Bridge*> getList() const;
+        void resize(int count);
+
         int rowCount(const QModelIndex& parent = QModelIndex()) const override;
         QHash<int, QByteArray> roleNames() const override;
         QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
 
         bool moveRows(const QModelIndex &sourceParent, int sourceRow, int count, const QModelIndex &destinationParent, int destinationChild) override;
-        Q_INVOKABLE void move(int srcIndex, int dstIndex, int count);
+        Q_INVOKABLE void move(int srcIndex, int dstIndex);
+        bool removeRows(int row, int count, const QModelIndex &parent = QModelIndex()) override;
+        Q_INVOKABLE void remove(int index);
 
     signals:
         void countChanged();
