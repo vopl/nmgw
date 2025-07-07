@@ -7,14 +7,6 @@ namespace entry::gui
     BridgesModel::BridgesModel(QObject* parent)
         : QAbstractListModel{parent}
     {
-        _list.push_back(new Bridge);
-        _list.push_back(new Bridge);
-        _list.push_back(new Bridge);
-        _list.push_back(new Bridge);
-        _list.push_back(new Bridge);
-        _list.push_back(new Bridge);
-        _list.push_back(new Bridge);
-        _list.push_back(new Bridge);
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
@@ -26,6 +18,15 @@ namespace entry::gui
     QList<Bridge*> BridgesModel::getList() const
     {
         return _list;
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    Bridge* BridgesModel::addNew()
+    {
+        beginInsertRows({}, 0, 0);
+        _list.push_front(new Bridge);
+        endInsertRows();
+        return _list.front();
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7

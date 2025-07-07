@@ -5,8 +5,6 @@ namespace entry::gui
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     Bridge::Bridge()
     {
-        _gateId = "gateId-"+QString::number(reinterpret_cast<std::intptr_t>(this));
-        _endpoint = "endpoint-"+QString::number(reinterpret_cast<std::intptr_t>(this));
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7

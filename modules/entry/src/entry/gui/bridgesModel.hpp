@@ -15,6 +15,7 @@ namespace entry::gui
         ~BridgesModel();
 
         QList<Bridge*> getList() const;
+        Bridge* addNew();
         void resize(int count);
 
         int rowCount(const QModelIndex& parent = QModelIndex()) const override;

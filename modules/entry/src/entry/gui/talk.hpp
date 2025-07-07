@@ -49,6 +49,7 @@ namespace entry::gui
         BridgesModel* getBridgesModel() const;
         void resizeBridges(int count);
         QList<Bridge*> getBridges() const;
+        Bridge* addNewBridge();
 
     signals:
         void applyStateRequested();

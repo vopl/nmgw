@@ -91,31 +91,92 @@ int main(int argc, char* argv[])
         actualizeRvzClient();
     });
 
-    {
-        guiTalk.resizeBridges(settings.beginReadArray("bridges"));
-        QList<entry::gui::Bridge*> bridges = guiTalk.getBridges();
-        for (qsizetype i = 0; i < bridges.size(); ++i) {
-            settings.setArrayIndex(i);
-            bridges.at(i)->setGateId(settings.value("gateId").toString());
-            bridges.at(i)->setEndpoint(settings.value("endpoint").toString());
-            bridges.at(i)->setEnabled(settings.value("enabled").toBool());
-        }
-        settings.endArray();
-    }
-
-    QObject::connect(&guiTalk, &entry::gui::Talk::storeBridgesRequested, [&]
+    auto storeBridges = [&]
     {
         settings.remove("bridges");
         settings.beginWriteArray("bridges");
         QList<entry::gui::Bridge*> bridges = guiTalk.getBridges();
-        for (qsizetype i = 0; i < bridges.size(); ++i) {
+        for (qsizetype i = 0; i < bridges.size(); ++i)
+        {
             settings.setArrayIndex(i);
-            settings.setValue("gateId", bridges.at(i)->getGateId());
-            settings.setValue("endpoint", bridges.at(i)->getEndpoint());
-            settings.setValue("enabled", bridges.at(i)->getEnabled());
+
+            entry::gui::Bridge* bridge = bridges[i];
+            settings.setValue("gateId", bridge->getGateId());
+            settings.setValue("endpoint", bridge->getEndpoint());
+            settings.setValue("enabled", bridge->getEnabled());
         }
         settings.endArray();
-    });
+    };
+
+    auto setupBridges = [&]
+    {
+        QList<entry::gui::Bridge*> bridges = guiTalk.getBridges();
+
+        QSet<QString> endpointsUsed;
+        bool someChanged{};
+
+        for (qsizetype i = 0; i < bridges.size(); ++i)
+        {
+            entry::gui::Bridge* bridge = bridges[i];
+            if(bridge->getGateId().isEmpty())
+            {
+                bridge->setEnabled(false);
+                continue;
+            }
+
+            QString endpoint = bridge->getEndpoint();
+            if(endpoint.isEmpty() || endpointsUsed.contains(endpoint))
+            {
+                for(;;)
+                {
+                    int endpointGen = settings.value("endpointGen", QVariant(2)).toInt();
+                    settings.setValue("endpointGen", QVariant(endpointGen+1));
+
+                    int d0 = 127;
+                    int d1 = (endpointGen / 0xffff) % 0xff;
+                    int d2 = (endpointGen / 0xff  ) % 0xff;
+                    int d3 = (endpointGen         ) % 0xff;
+
+                    if(0 == d3 || 0xff == d3)
+                        continue;
+
+                    endpoint = QString{"%1.%2.%3.%4:1080"}.arg(d0).arg(d1).arg(d2).arg(d3);
+
+                    if(!endpointsUsed.contains(endpoint))
+                        break;
+                }
+
+                bridge->setEnabled(false);
+                bridge->setEndpoint(endpoint);
+                someChanged = true;
+            }
+            endpointsUsed.insert(endpoint);
+        }
+
+        if(someChanged)
+            storeBridges();
+    };
+
+    auto loadBridges = [&]
+    {
+        guiTalk.resizeBridges(settings.beginReadArray("bridges"));
+        QList<entry::gui::Bridge*> bridges = guiTalk.getBridges();
+        for (qsizetype i = 0; i < bridges.size(); ++i)
+        {
+            settings.setArrayIndex(i);
+
+            entry::gui::Bridge* bridge = bridges[i];
+            bridge->setGateId(settings.value("gateId").toString());
+            bridge->setEndpoint(settings.value("endpoint").toString());
+            bridge->setEnabled(settings.value("enabled").toBool());
+        }
+        settings.endArray();
+
+        setupBridges();
+    };
+
+    QMetaObject::invokeMethod(&guiTalk, loadBridges);
+    QObject::connect(&guiTalk, &entry::gui::Talk::storeBridgesRequested, storeBridges);
 
     rvzClient.subscribeOnConnect([&](asio::error_code ec)
     {
@@ -138,11 +199,41 @@ int main(int argc, char* argv[])
 
     rvzClient.subscribeOnGateList([&](std::vector<common::GateId> gateIds_)
     {
-        QStringList gateIds;
-        for(const common::GateId& gateId : gateIds_)
-            gateIds.emplaceBack(QString::fromStdString(gateId._value));
+        QMetaObject::invokeMethod(&guiTalk, [gateIds_, &guiTalk, &setupBridges]
+        {
+            QList<entry::gui::Bridge*> bridges = guiTalk.getBridges();
 
-        QMetaObject::invokeMethod(&guiTalk, [&, gateIds]{guiTalk.setGateIds(gateIds);});
+            QSet<QString> gateIds;
+            for(const common::GateId& gateId_ : gateIds_)
+            {
+                QString gateId = QString::fromStdString(gateId_._value);
+                gateIds.insert(gateId);
+
+                bool exists = false;
+                for (qsizetype i = 0; i < bridges.size(); ++i)
+                {
+                    entry::gui::Bridge* bridge = bridges[i];
+                    if(gateId == bridge->getGateId())
+                    {
+                        exists = true;
+                        break;
+                    }
+                }
+
+                if(!exists)
+                    guiTalk.addNewBridge()->setGateId(gateId);
+            }
+
+            for (qsizetype i = 0; i < bridges.size(); ++i)
+            {
+                entry::gui::Bridge* bridge = bridges[i];
+                bridge->setGateWorks(gateIds.contains(bridge->getGateId()));
+            }
+
+            setupBridges();
+
+            guiTalk.setGateIds(gateIds.values());
+        });
     });
 
     rvzClient.start();

@@ -15,9 +15,9 @@ Window {
         GridLayout {
             Layout.fillWidth: true
             columns: 2
-            Text { text: "this entry id:" }    TextField { id: entryId;        text: cppTalk.entryId;          color: cppTalk.entryId        == text ? palette.text : "darkred";    Layout.fillWidth: true;}
-            Text { text: "renzvous IP:" }      TextField { id: rendezvousHost; text: cppTalk.rendezvousHost;   color: cppTalk.rendezvousHost == text ? palette.text : "darkred";    Layout.fillWidth: true;}
-            Text { text: "port:" }             TextField { id: rendezvousPort; text: cppTalk.rendezvousPort;   color: cppTalk.rendezvousPort == text ? palette.text : "darkred";    Layout.fillWidth: true;}
+            Text { text: "this entry id:" }    TextField { id: entryId;        text: cppTalk.entryId;          color: cppTalk.entryId        == text ? palette.text : "gray";    Layout.fillWidth: true;}
+            Text { text: "renzvous IP:" }      TextField { id: rendezvousHost; text: cppTalk.rendezvousHost;   color: cppTalk.rendezvousHost == text ? palette.text : "gray";    Layout.fillWidth: true;}
+            Text { text: "port:" }             TextField { id: rendezvousPort; text: cppTalk.rendezvousPort;   color: cppTalk.rendezvousPort == text ? palette.text : "gray";    Layout.fillWidth: true;}
         }
 
         Button {
@@ -95,27 +95,43 @@ Window {
                             color: palette.dark
                         }
                     }
+                    TextField {
+                        id: gateIdText
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.fillWidth: true
+                        text: modelData.gateId
+                        color: modelData.gateWorks ? "green" : palette.text
+                        readOnly: true
+                    }
                     CheckBox {
                         id: enableCheckbox
                         Layout.alignment: Qt.AlignVCenter
                         checked: modelData.enabled
-                        text: "enable"
+                        //text: "enable"
                         onClicked: {
                             modelData.enabled = checked
                             cppTalk.storeBridges();
                         }
                     }
                     TextField {
-                        id: gateIdText
-                        Layout.alignment: Qt.AlignVCenter
-                        Layout.fillWidth: true
-                        text: modelData.gateId
-                    }
-                    TextField {
                         id: entrypointText
                         Layout.alignment: Qt.AlignVCenter
                         Layout.fillWidth: true
                         text: modelData.endpoint
+                        color: {
+                            if(modelData.endpointWorks)
+                                return "green"
+                            if(enableCheckbox.checked)
+                                return "brown"
+                            return palette.text
+                        }
+                        readOnly: true
+                    }
+                    Text {
+                        id: endpointSessionsText
+                        Layout.alignment: Qt.AlignVCenter
+                        text: modelData.endpointSessions
+                        color: entrypointText.color
                     }
                     Button {
                         text: "del"
