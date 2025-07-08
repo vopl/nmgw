@@ -5,11 +5,75 @@ namespace entry::gui
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     Bridge::Bridge()
     {
+        auto updateState = [](const auto&&...){};
+        _socks5Server.subscribeOnStart([&](const std::error_code& ec)
+        {
+            QMetaObject::invokeMethod(this, [this, ok=!ec]
+            {
+                setEndpointWorks(ok);
+            });
+        });
+
+        _socks5Server.subscribeOnStop([&](const std::error_code& /*ec*/)
+        {
+            QMetaObject::invokeMethod(this, [this]
+            {
+                setEndpointWorks(false);
+            });
+        });
+
+        _socks5Server.subscribeOnAccept([&](const std::shared_ptr<socks5::Session>& session, const std::error_code& ec)
+        {
+            _socks5Sessions.insert(session);
+            QMetaObject::invokeMethod(this, [this, count=_socks5Sessions.size()]
+            {
+                setEndpointSessions(count);
+            });
+        });
+
+        _socks5Server.subscribeOnConnect([&](const std::shared_ptr<socks5::Session>& session, const std::error_code& ec)
+        {
+            _socks5Sessions.insert(session);
+            QMetaObject::invokeMethod(this, [this, count=_socks5Sessions.size()]
+            {
+                setEndpointSessions(count);
+            });
+        });
+
+        _socks5Server.subscribeOnDisconnect([&](const std::shared_ptr<socks5::Session>& session, const std::error_code& ec)
+        {
+            _socks5Sessions.erase(session);
+            QMetaObject::invokeMethod(this, [this, count=_socks5Sessions.size()]
+            {
+                setEndpointSessions(count);
+            });
+        });
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     Bridge::~Bridge()
     {
+        QObject::disconnect();
+
+        _socks5Server.stop();
+
+        while(!_socks5Sessions.empty())
+        {
+            std::shared_ptr<socks5::Session> session = *_socks5Sessions.begin();
+            _socks5Sessions.erase(_socks5Sessions.begin());
+            session->stop();
+        }
+
+        // аяяй как не хорошо
+        while(!_socks5Server.is_stopped())
+            std::this_thread::sleep_for(std::chrono::milliseconds{10});
+        std::this_thread::sleep_for(std::chrono::milliseconds{100});
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Bridge::setRvzClient(RvzClient* rvzClient)
+    {
+        _socks5Server.setRvzClient(rvzClient);
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
@@ -55,6 +119,8 @@ namespace entry::gui
         {
             _gateId = v;
             gateIdChanged();
+            if(!_gateId.isEmpty() && !_endpoint.isEmpty())
+                _socks5Server.setup(_gateId.toStdString(), _endpoint.toStdString());
         }
     }
 
@@ -65,6 +131,8 @@ namespace entry::gui
         {
             _endpoint = v;
             endpointChanged();
+            if(!_gateId.isEmpty() && !_endpoint.isEmpty())
+                _socks5Server.setup(_gateId.toStdString(), _endpoint.toStdString());
         }
     }
 
@@ -75,6 +143,10 @@ namespace entry::gui
         {
             _enabled = v;
             enabledChanged();
+            if(_enabled)
+                _socks5Server.start();
+            else
+                _socks5Server.stop();
         }
     }
 

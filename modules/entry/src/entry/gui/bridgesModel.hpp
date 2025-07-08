@@ -14,6 +14,8 @@ namespace entry::gui
         explicit BridgesModel(QObject *parent = nullptr);
         ~BridgesModel();
 
+        void setRvzClient(RvzClient* rvzClient);
+
         QList<Bridge*> getList() const;
         Bridge* addNew();
         void resize(int count);
@@ -31,6 +33,7 @@ namespace entry::gui
         void countChanged();
 
     private:
-        QList<Bridge*> _list;
+        RvzClient*      _rvzClient{};
+        QList<Bridge*>  _list;
     };
 }

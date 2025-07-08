@@ -15,6 +15,12 @@ namespace entry::gui
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Talk::setRvzClient(RvzClient* rvzClient)
+    {
+        _bridgesModel->setRvzClient(rvzClient);
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     void Talk::storeBridges()
     {
         storeBridgesRequested();

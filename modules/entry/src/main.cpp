@@ -64,20 +64,19 @@ int main(int argc, char* argv[])
     guiTalk.setRendezvousPort(settings.value("rendezvousPort").toString());
 
     entry::RvzClient rvzClient;
-    entry::socks5::Server socks5Server;
-    socks5Server.setRvzClient(&rvzClient);
+    std::deque<entry::socks5::Server> socks5Servers;
+    //socks5Server.setRvzClient(&rvzClient);
+    guiTalk.setRvzClient(&rvzClient);
 
     auto actualizeRvzClient = [&]
     {
         utils::asio2Worker()->post([&,
                                    host=settings.value("rendezvousHost").toString().toStdString(),
                                    port=settings.value("rendezvousPort").toString().toStdString(),
-                                   entryId=settings.value("entryId").toString().toStdString(),
-                                   gateId=settings.value("gateId").toString().toStdString()]
+                                   entryId=settings.value("entryId").toString().toStdString()]
         {
             rvzClient.actualizeEntry(common::EntryId{entryId});
             rvzClient.actualizeRendezvous(std::move(host), std::move(port));
-            socks5Server.setup(gateId, "127.0.0.1:1080");
         });
     };
     actualizeRvzClient();
@@ -182,18 +181,15 @@ int main(int argc, char* argv[])
     {
         if (ec)
         {
-            socks5Server.stop();
             QMetaObject::invokeMethod(&guiTalk, [&, txt=QString::fromLocal8Bit(ec.message())]{guiTalk.setRendezvousConnectivity(txt);});
             return;
         }
 
-        socks5Server.start();
         QMetaObject::invokeMethod(&guiTalk, [&]{guiTalk.setRendezvousConnectivity("ok");});
     });
 
     rvzClient.subscribeOnDisconnect([&](asio::error_code /*ec*/)
     {
-        socks5Server.stop();
         QMetaObject::invokeMethod(&guiTalk, [&]{guiTalk.setRendezvousConnectivity("none");});
     });
 
@@ -264,7 +260,6 @@ int main(int argc, char* argv[])
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     rvzClient.stop();
-    socks5Server.stop();
     asio::error_code ec;
     signalset.cancel(ec);
 

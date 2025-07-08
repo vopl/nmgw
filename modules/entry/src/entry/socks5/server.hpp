@@ -19,11 +19,24 @@ namespace entry::socks5
         void start();
         void stop();
 
+        void subscribeOnStart(std::function<void(asio::error_code)>);
+        void subscribeOnStop(std::function<void(asio::error_code)>);
+        void subscribeOnAccept(std::function<void(const std::shared_ptr<Session>& session, asio::error_code)>);
+        void subscribeOnConnect(std::function<void(const std::shared_ptr<Session>& session, asio::error_code)>);
+        void subscribeOnDisconnect(std::function<void(const std::shared_ptr<Session>& session, asio::error_code)>);
+
     private:
         RvzClient*      _rvzClient{};
         std::string     _host;
         std::string     _port;
         common::GateId  _gateId;
         bool            _started{};
+
+        std::vector<std::function<void(asio::error_code)>>                                          _onStart;
+        std::vector<std::function<void(asio::error_code)>>                                          _onStop;
+        std::vector<std::function<void(const std::shared_ptr<Session>& session, asio::error_code)>> _onAccept;
+        std::vector<std::function<void(const std::shared_ptr<Session>& session, asio::error_code)>> _onConnect;
+        std::vector<std::function<void(const std::shared_ptr<Session>& session, asio::error_code)>> _onDisconnect;
+
     };
 }

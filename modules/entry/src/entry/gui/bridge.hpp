@@ -1,5 +1,8 @@
 #pragma once
 #include <QObject>
+#include <set>
+#include "../socks5/server.hpp"
+#include "../socks5/session.hpp"
 
 namespace entry::gui
 {
@@ -18,6 +21,8 @@ namespace entry::gui
     public:
         Bridge();
         ~Bridge();
+
+        void setRvzClient(RvzClient* rvzClient);
 
     public:
         QString  getGateId() const;
@@ -51,5 +56,9 @@ namespace entry::gui
         bool     _endpointWorks{};
         int      _endpointSessions{};
 
+    private:
+        socks5::Server _socks5Server;
+
+        std::set<std::shared_ptr<socks5::Session>> _socks5Sessions;
     };
 }

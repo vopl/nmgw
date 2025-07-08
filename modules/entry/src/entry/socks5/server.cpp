@@ -13,18 +13,25 @@ namespace entry::socks5
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("tcp-to-socks5 server on start " << listen_address() << ":" << listen_port() << " " << ec);
+            for(const auto& cb: _onStart)
+                cb(ec);
+
         });
 
         bind_stop([&]
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("tcp-to-socks5 server on stop " << ec);
+            for(const auto& cb: _onStop)
+                cb(ec);
         });
 
         bind_accept([this](const std::shared_ptr<Session>& session)
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("tcp-to-socks5 session " << session->remote_address() << ":" << session->remote_port() << " on accept " << ec);
+            for(const auto& cb: _onAccept)
+                cb(session, ec);
 
             if(!ec)
                 utils::setupTimeouts(session);
@@ -34,6 +41,8 @@ namespace entry::socks5
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("tcp-to-socks5 session " << session->remote_address() << ":" << session->remote_port() << " on connect " << session->remote_address() << ":" << session->remote_port() << " " << ec);
+            for(const auto& cb: _onConnect)
+                cb(session, ec);
             assert(_rvzClient);
             session->setRvzClient(_rvzClient);
             session->setGateId(_gateId);
@@ -43,6 +52,8 @@ namespace entry::socks5
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("tcp-to-socks5 session " << session->remote_address() << ":" << session->remote_port() << " on disconnect " << session->remote_address() << ":" << session->remote_port() << " " << ec);
+            for(const auto& cb: _onDisconnect)
+                cb(session, ec);
             session->processClose();
         });
 
@@ -116,9 +127,36 @@ namespace entry::socks5
     void Server::stop()
     {
         _started = false;
-        Base::post([&]
-        {
-            Base::stop();
-        });
+        Base::stop();
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Server::subscribeOnStart(std::function<void(asio::error_code)> cb)
+    {
+        _onStart.emplace_back(std::move(cb));
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Server::subscribeOnStop(std::function<void(asio::error_code)> cb)
+    {
+        _onStop.emplace_back(std::move(cb));
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Server::subscribeOnAccept(std::function<void(const std::shared_ptr<Session>& session, asio::error_code)> cb)
+    {
+        _onAccept.emplace_back(std::move(cb));
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Server::subscribeOnConnect(std::function<void(const std::shared_ptr<Session>& session, asio::error_code)> cb)
+    {
+        _onConnect.emplace_back(std::move(cb));
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Server::subscribeOnDisconnect(std::function<void(const std::shared_ptr<Session>& session, asio::error_code)> cb)
+    {
+        _onDisconnect.emplace_back(std::move(cb));
     }
 }

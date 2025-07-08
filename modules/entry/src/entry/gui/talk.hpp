@@ -22,6 +22,8 @@ namespace entry::gui
         Talk();
         ~Talk();
 
+        void setRvzClient(RvzClient* rvzClient);
+
     public:
         Q_INVOKABLE void storeBridges();
         Q_INVOKABLE void deleteBridge(int index);

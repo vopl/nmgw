@@ -15,6 +15,14 @@ namespace entry::gui
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void BridgesModel::setRvzClient(RvzClient* rvzClient)
+    {
+        _rvzClient = rvzClient;
+        for(Bridge* bridge : _list)
+            bridge->setRvzClient(_rvzClient);
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     QList<Bridge*> BridgesModel::getList() const
     {
         return _list;
@@ -25,6 +33,7 @@ namespace entry::gui
     {
         beginInsertRows({}, 0, 0);
         _list.push_front(new Bridge);
+        _list.front()->setRvzClient(_rvzClient);
         endInsertRows();
         return _list.front();
     }
@@ -33,7 +42,10 @@ namespace entry::gui
     void BridgesModel::resize(int count)
     {
         while(_list.size() < count)
+        {
             _list.push_back(new Bridge);
+            _list.back()->setRvzClient(_rvzClient);
+        }
         while(_list.size() > count)
         {
             delete _list.back();
