@@ -15,9 +15,9 @@ Window {
         GridLayout {
             Layout.fillWidth: true
             columns: 2
-            Text { text: "this entry id:" }    TextField { id: entryId;        text: cppTalk.entryId;          color: cppTalk.entryId        == text ? palette.text : "gray";    Layout.fillWidth: true;}
-            Text { text: "rendezvous IP:" }    TextField { id: rendezvousHost; text: cppTalk.rendezvousHost;   color: cppTalk.rendezvousHost == text ? palette.text : "gray";    Layout.fillWidth: true;}
-            Text { text: "port:" }             TextField { id: rendezvousPort; text: cppTalk.rendezvousPort;   color: cppTalk.rendezvousPort == text ? palette.text : "gray";    Layout.fillWidth: true;}
+            Text { text: "this entry id:" }    TextField { id: entryId;        text: cppTalk.entryId;          color: cppTalk.entryId        == text ? palette.text : "gray"; renderType: TextField.NativeRendering; Layout.fillWidth: true;}
+            Text { text: "rendezvous IP:" }    TextField { id: rendezvousHost; text: cppTalk.rendezvousHost;   color: cppTalk.rendezvousHost == text ? palette.text : "gray"; renderType: TextField.NativeRendering; Layout.fillWidth: true;}
+            Text { text: "port:" }             TextField { id: rendezvousPort; text: cppTalk.rendezvousPort;   color: cppTalk.rendezvousPort == text ? palette.text : "gray"; renderType: TextField.NativeRendering; Layout.fillWidth: true;}
         }
 
         Button {
@@ -101,6 +101,7 @@ Window {
                         Layout.fillWidth: true
                         text: modelData.gateId
                         color: modelData.gateWorks ? "green" : palette.text
+                        renderType: TextField.NativeRendering
                         readOnly: true
                     }
                     CheckBox {
@@ -125,6 +126,7 @@ Window {
                                 return "brown"
                             return palette.text
                         }
+                        renderType: TextField.NativeRendering
                         readOnly: true
                     }
                     Text {
