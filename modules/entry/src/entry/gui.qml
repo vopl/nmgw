@@ -16,7 +16,7 @@ Window {
             Layout.fillWidth: true
             columns: 2
             Text { text: "this entry id:" }    TextField { id: entryId;        text: cppTalk.entryId;          color: cppTalk.entryId        == text ? palette.text : "gray";    Layout.fillWidth: true;}
-            Text { text: "renzvous IP:" }      TextField { id: rendezvousHost; text: cppTalk.rendezvousHost;   color: cppTalk.rendezvousHost == text ? palette.text : "gray";    Layout.fillWidth: true;}
+            Text { text: "rendezvous IP:" }    TextField { id: rendezvousHost; text: cppTalk.rendezvousHost;   color: cppTalk.rendezvousHost == text ? palette.text : "gray";    Layout.fillWidth: true;}
             Text { text: "port:" }             TextField { id: rendezvousPort; text: cppTalk.rendezvousPort;   color: cppTalk.rendezvousPort == text ? palette.text : "gray";    Layout.fillWidth: true;}
         }
 
