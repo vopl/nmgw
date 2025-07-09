@@ -220,6 +220,7 @@ int main(int argc, char* argv[])
                     guiTalk.addNewBridge()->setGateId(gateId);
             }
 
+            bridges = guiTalk.getBridges();
             for (qsizetype i = 0; i < bridges.size(); ++i)
             {
                 entry::gui::Bridge* bridge = bridges[i];
