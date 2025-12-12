@@ -29,7 +29,7 @@ function(collect_bin target)
         set(file "${target}.apk")
         set(dstDir "${CMAKE_SOURCE_DIR}/bin")
         get_target_property(srcDir ${target} BINARY_DIR)
-        set(srcDir "${srcDir}/android-build")
+        set(srcDir "${srcDir}/android-build-${target}")
         add_custom_target(${target}-collect_bin ALL
             COMMAND ${CMAKE_COMMAND} -E copy_if_different "${srcDir}/${file}" "${dstDir}/${file}"
             DEPENDS ${target}_make_apk
