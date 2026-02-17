@@ -60,7 +60,12 @@ namespace entry::socks5
         bind_recv([this](const std::shared_ptr<Session>& session, std::string_view data)
         {
             asio::error_code ec = asio2::get_last_error();
-            LOGI("tcp-to-socks5 session " << session->remote_address() << ":" << session->remote_port() << " on recv " << session->remote_address() << ":" << session->remote_port() << " " << data.size() << " bytes " << ec);
+            if(ec)
+                LOGI("tcp-to-socks5 session " << session->remote_address() << ":" << session->remote_port() << " on recv " << session->remote_address() << ":" << session->remote_port() << " " << data.size() << " bytes " << ec);
+
+            if(ec)
+                return;
+
             session->processOutput(data);
         });
     }

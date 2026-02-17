@@ -118,7 +118,8 @@ namespace gate::socks5
             client->bind_recv([socks5Id, this, onClose](std::string_view data)
             {
                 asio::error_code ec = asio2::get_last_error();
-                LOGI("socks5 client " << socks5Id << " on recv " << data.size() << " bytes " << ec);
+                if(ec)
+                    LOGI("socks5 client " << socks5Id << " on recv " << data.size() << " bytes " << ec);
 
                 if(ec)
                     return;
@@ -149,7 +150,8 @@ namespace gate::socks5
         iter->second->async_send(std::move(data), [socks5Id, dataSize]
         {
             asio::error_code ec = asio2::get_last_error();
-            LOGI("socks5 client " << socks5Id << " sent " << dataSize << " bytes " << ec);
+            if(ec)
+                LOGI("socks5 client " << socks5Id << " sent " << dataSize << " bytes " << ec);
         });
         return true;
     }

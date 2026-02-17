@@ -110,7 +110,12 @@ namespace entry
         _rpcsClient.bind("socks5-traf", [&](common::Socks5Id socks5Id, std::string data)
         {
             asio::error_code ec = asio2::get_last_error();
-            LOGI("rvz-client on socks5-traf " << socks5Id << " " << data.size() << " bytes " << ec);
+            if(ec)
+                LOGI("rvz-client on socks5-traf " << socks5Id << " " << data.size() << " bytes " << ec);
+
+            if(ec)
+                return;
+
             activateOnSocks5Input(socks5Id, std::move(data));
         });
     }
@@ -241,7 +246,8 @@ namespace entry
         _rpcsClient.async_call([this, socks5Id, dataSize]()
         {
             asio::error_code ec = asio2::get_last_error();
-            LOGI("rvz-client call entry-socks5-traf " << socks5Id << " " << dataSize << " bytes " << ec);
+            if(ec)
+                LOGI("rvz-client call entry-socks5-traf " << socks5Id << " " << dataSize << " bytes " << ec);
 
             if(ec)
             {

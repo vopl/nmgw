@@ -241,7 +241,11 @@ namespace rendezvous
         _rpcsServer.bind("entry-socks5-traf", [&](const SessionPtr& entrySession, common::Socks5Id socks5Id, std::string data)
         {
             asio::error_code ec = asio2::get_last_error();
-            LOGI("rvz-server on entry-socks5-traf: " << entrySession->remote_address() << ":" << entrySession->remote_port() << " " << socks5Id << " " << data.size() << " bytes " << ec);
+            if(ec)
+                LOGI("rvz-server on entry-socks5-traf: " << entrySession->remote_address() << ":" << entrySession->remote_port() << " " << socks5Id << " " << data.size() << " bytes " << ec);
+
+            if(ec)
+                return;
 
             auto& idx = _socks5s.get<Socks5ById>();
             auto iter = idx.find(socks5Id);
@@ -259,7 +263,8 @@ namespace rendezvous
             gateSession->async_call([gateSession, socks5Id, dataSize]
             {
                 asio::error_code ec = asio2::get_last_error();
-                LOGI("rvz-server call socks5-traf: " << gateSession->remote_address() << ":" << gateSession->remote_port() << " " << socks5Id << " " << dataSize << " bytes " << ec);
+                if(ec)
+                    LOGI("rvz-server call socks5-traf: " << gateSession->remote_address() << ":" << gateSession->remote_port() << " " << socks5Id << " " << dataSize << " bytes " << ec);
             }, "socks5-traf", socks5Id, std::move(data));
         });
 
@@ -292,7 +297,11 @@ namespace rendezvous
         _rpcsServer.bind("gate-socks5-traf", [&](const SessionPtr& gateSession, common::Socks5Id socks5Id, std::string data)
         {
             asio::error_code ec = asio2::get_last_error();
-            LOGI("rvz-server on gate-socks5-traf: " << gateSession->remote_address() << ":" << gateSession->remote_port() << " " << socks5Id << " " << data.size() << " bytes " << ec);
+            if(ec)
+                LOGI("rvz-server on gate-socks5-traf: " << gateSession->remote_address() << ":" << gateSession->remote_port() << " " << socks5Id << " " << data.size() << " bytes " << ec);
+
+            if(ec)
+                return;
 
             auto& idx = _socks5s.get<Socks5ById>();
             auto iter = idx.find(socks5Id);
@@ -310,7 +319,8 @@ namespace rendezvous
             entrySession->async_call([entrySession, socks5Id, dataSize]
             {
                 asio::error_code ec = asio2::get_last_error();
-                LOGI("rvz-server call socks5-traf: " << entrySession->remote_address() << ":" << entrySession->remote_port() << " " << socks5Id << " " << dataSize << " bytes " << ec);
+                if(ec)
+                    LOGI("rvz-server call socks5-traf: " << entrySession->remote_address() << ":" << entrySession->remote_port() << " " << socks5Id << " " << dataSize << " bytes " << ec);
             }, "socks5-traf", socks5Id, std::move(data));
         });
     }
