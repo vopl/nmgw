@@ -12,15 +12,16 @@ namespace gate
         utils::setupTimeouts(_rpcsClient);
 
         _rpcsClient.set_verify_mode(asio::ssl::verify_peer | asio::ssl::verify_fail_if_no_peer_cert);
+
         _rpcsClient.set_cert_buffer(
-                    utils::qtReadAllFile(":/etc/ca.crt").toStdString(),
-                    utils::qtReadAllFile(":/etc/client.crt").toStdString(),
-                    utils::qtReadAllFile(":/etc/client.key").toStdString(),
-                    utils::qtReadAllFile(":/etc/client.pswd").toStdString());
+                    utils::readAllFile("../etc/ca.crt", ":/etc/ca.crt"),
+                    utils::readAllFile("../etc/client.crt", ":/etc/client.crt"),
+                    utils::readAllFile("../etc/client.key", ":/etc/client.key"),
+                    utils::readAllFile("../etc/client.pswd", ":/etc/client.pswd"));
         asio::error_code ec = asio2::get_last_error();
         LOGI("set cert " << ec);
 
-        _rpcsClient.set_dh_buffer(utils::qtReadAllFile(":/etc/dh2048.pem").toStdString());
+        _rpcsClient.set_dh_buffer(utils::readAllFile("../etc/dh2048.pem", ":/etc/dh2048.pem"));
         ec = asio2::get_last_error();
         LOGI("set dh params " << ec);
 

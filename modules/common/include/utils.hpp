@@ -4,9 +4,10 @@
 #   include <QString>
 #   include <QByteArray>
 #   include <QFile>
-#   include <logger.hpp>
 #endif
 
+#include <fstream>
+#include <logger.hpp>
 #include <asio2/base/iopool.hpp>
 
 namespace utils
@@ -25,7 +26,31 @@ namespace utils
     }
 #endif
 
-    std::string readAllFile(const std::string& path);
+    inline std::string readAllFile(const std::string& path, const std::string& qtPath)
+    {
+        std::ifstream ifs{path.c_str(), std::ios::in | std::ios::binary | std::ios::ate};
+        if(!ifs)
+        {
+#ifdef QT_CORE_LIB
+            if(!qtPath.empty())
+            {
+                return qtReadAllFile(QString::fromStdString(qtPath)).toStdString();
+            }
+#endif
+            LOGE("unable to open for reading: " << path);
+            return {};
+        }
+
+        std::ifstream::pos_type fileSize = ifs.tellg();
+        ifs.seekg(0, std::ios::beg);
+
+        std::string res;
+        res.resize(fileSize);
+        ifs.read(res.data(), fileSize);
+
+        return res;
+    }
+
     std::shared_ptr<asio2::iopool> asio2Worker();
 
     inline static constexpr std::size_t initBufferSize  = 32768;

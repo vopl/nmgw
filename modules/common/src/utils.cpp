@@ -1,29 +1,7 @@
 #include "utils.hpp"
-#include <logger.hpp>
-#include <fstream>
 
 namespace utils
 {
-    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
-    std::string readAllFile(const std::string& path)
-    {
-        std::ifstream ifs{path.c_str(), std::ios::in | std::ios::binary | std::ios::ate};
-        if(!ifs)
-        {
-            LOGE("unable to open for reading: " << path);
-            return {};
-        }
-
-        std::ifstream::pos_type fileSize = ifs.tellg();
-        ifs.seekg(0, std::ios::beg);
-
-        std::string res;
-        res.resize(fileSize);
-        ifs.read(res.data(), fileSize);
-
-        return res;
-    }
-
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     namespace
     {

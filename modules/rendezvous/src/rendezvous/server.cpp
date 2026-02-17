@@ -47,14 +47,14 @@ namespace rendezvous
     {
         _rpcsServer.set_verify_mode(asio::ssl::verify_peer | asio::ssl::verify_fail_if_no_peer_cert);
         _rpcsServer.set_cert_buffer(
-                    utils::readAllFile("../etc/ca.crt"),
-                    utils::readAllFile("../etc/server.crt"),
-                    utils::readAllFile("../etc/server.key"),
-                    utils::readAllFile("../etc/server.pswd"));
+                    utils::readAllFile("../etc/ca.crt", ":/etc/ca.crt"),
+                    utils::readAllFile("../etc/server.crt", ":/etc/server.crt"),
+                    utils::readAllFile("../etc/server.key", ":/etc/server.key"),
+                    utils::readAllFile("../etc/server.pswd", ":/etc/server.pswd"));
         asio::error_code ec = asio2::get_last_error();
         LOGI("set cert " << ec);
 
-        _rpcsServer.set_dh_buffer(utils::readAllFile("../etc/dh2048.pem"));
+        _rpcsServer.set_dh_buffer(utils::readAllFile("../etc/dh2048.pem", ":/etc/dh2048.pem"));
         ec = asio2::get_last_error();
         LOGI("set dh params " << ec);
 

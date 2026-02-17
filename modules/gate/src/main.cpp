@@ -1,13 +1,17 @@
 #include <logger.hpp>
 #include <filesystem>
-#include <QGuiApplication>
-#include <QQmlApplicationEngine>
-#include <QQmlContext>
+#ifdef QT_QML_LIB
+#   include <QGuiApplication>
+#   include <QQmlApplicationEngine>
+#   include <QQmlContext>
+#   include "gate/gui/talk.hpp"
+#else
+#   include <QCoreApplication>
+#endif
 #include <QSettings>
 #include <QRandomGenerator>
 #include "gate/rvzClient.hpp"
 #include "gate/socks5/server.hpp"
-#include "gate/gui/talk.hpp"
 #include "utils.hpp"
 #include <cstring>
 
@@ -36,12 +40,14 @@ int main(int argc, char* argv[])
 
     utils::asio2Worker()->start();
 
+#ifdef QT_QML_LIB
     QGuiApplication app(argc, argv);
+#else
+    QCoreApplication app(argc, argv);
+#endif
     QCoreApplication::setOrganizationName("vopl");
     QCoreApplication::setOrganizationDomain("vopl");
     QCoreApplication::setApplicationName("nmgw-gate");
-
-    gate::gui::Talk guiTalk;
 
     QSettings settings;
 
@@ -58,9 +64,12 @@ int main(int argc, char* argv[])
     if(settings.value("rendezvousPort").isNull())
         settings.setValue("rendezvousPort", RENDEZVOUS_PORT);
 
+#ifdef QT_QML_LIB
+    gate::gui::Talk guiTalk;
     guiTalk.setGateId(settings.value("gateId").toString());
     guiTalk.setRendezvousHost(settings.value("rendezvousHost").toString());
     guiTalk.setRendezvousPort(settings.value("rendezvousPort").toString());
+#endif
 
     gate::RvzClient rvzClient;
     gate::socks5::Server socks5Server;
@@ -78,6 +87,7 @@ int main(int argc, char* argv[])
     };
     actualizeRvzClient();
 
+#ifdef QT_QML_LIB
     QObject::connect(&guiTalk, &gate::gui::Talk::applyStateRequested, [&]
     {
         settings.setValue("gateId", guiTalk.getGateId());
@@ -85,23 +95,29 @@ int main(int argc, char* argv[])
         settings.setValue("rendezvousPort", guiTalk.getRendezvousPort());
         actualizeRvzClient();
     });
-
+#endif
     rvzClient.subscribeOnConnect([&](asio::error_code ec)
     {
         if (ec)
         {
             socks5Server.closeAll();
+#ifdef QT_QML_LIB
             QMetaObject::invokeMethod(&guiTalk, [&, txt=QString::fromLocal8Bit(ec.message())]{guiTalk.setRendezvousConnectivity(txt);});
+#endif
             return;
         }
 
+#ifdef QT_QML_LIB
         QMetaObject::invokeMethod(&guiTalk, [&]{guiTalk.setRendezvousConnectivity("ok");});
+#endif
     });
 
     rvzClient.subscribeOnDisconnect([&](asio::error_code /*ec*/)
     {
         socks5Server.closeAll();
+#ifdef QT_QML_LIB
         QMetaObject::invokeMethod(&guiTalk, [&]{guiTalk.setRendezvousConnectivity("none");});
+#endif
     });
 
     rvzClient.subscribeOnSocks5Open([&](common::Socks5Id socks5Id)
@@ -150,9 +166,11 @@ int main(int argc, char* argv[])
     });
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+#ifdef QT_QML_LIB
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("cppTalk", &guiTalk);
     engine.load("qrc:/src/gate/gui.qml");
+#endif
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     int exitCode = app.exec();
