@@ -84,6 +84,20 @@ namespace entry
             LOGI("rvz-client on disconnect " << ec);
             for(const auto& cb: _onDisconnect)
                 cb(ec);
+
+            {
+                std::set<common::Socks5Id> orphans;
+                for(const auto& [socksId, _] : _onSocks5Input)
+                    orphans.emplace(socksId);
+                for(const auto& [socksId, _] : _onSocks5Closed)
+                    orphans.emplace(socksId);
+
+                for(const common::Socks5Id& socks5Id : orphans)
+                    activateOnSocks5Closed(socks5Id);
+            }
+
+            _onSocks5Input.clear();
+            _onSocks5Closed.clear();
         });
 
         _rpcsClient.bind("pong", []

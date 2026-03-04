@@ -6,7 +6,6 @@
 #include <QSettings>
 #include <QRandomGenerator>
 #include "entry/rvzClient.hpp"
-#include "entry/socks5/server.hpp"
 #include "entry/gui/talk.hpp"
 #include "utils.hpp"
 #include <cstring>
@@ -64,8 +63,6 @@ int main(int argc, char* argv[])
     guiTalk.setRendezvousPort(settings.value("rendezvousPort").toString());
 
     entry::RvzClient rvzClient;
-    std::deque<entry::socks5::Server> socks5Servers;
-    //socks5Server.setRvzClient(&rvzClient);
     guiTalk.setRvzClient(&rvzClient);
 
     auto actualizeRvzClient = [&]
