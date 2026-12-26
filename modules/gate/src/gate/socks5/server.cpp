@@ -95,6 +95,10 @@ namespace gate::socks5
         ImplClientPtr client = iter->second;
         utils::setupTimeouts(client);
 
+        // A tunnel is one connection to our own socks5 server. A reconnect would pair the new
+        // client socket with an accepted session that never gets a handshake, and nothing closes it.
+        client->set_auto_reconnect(false);
+
         auto onClose = [socks5Id, this]
         {
             if(_implClients.erase(socks5Id))
@@ -104,32 +108,30 @@ namespace gate::socks5
             }
         };
 
-        client->bind_connect([socks5Id, this, client, onClose]()
+        // Handlers must not own the client: a shared_ptr cycle keeps the object alive after disconnect.
+        client->bind_connect([socks5Id, onClose, client = client.get()]
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("socks5 client " << socks5Id << " on connect " << ec);
 
             if(ec)
-            {
                 onClose();
-                return;
-            }
-
-            client->bind_recv([socks5Id, this, onClose](std::string_view data)
-            {
-                asio::error_code ec = asio2::get_last_error();
-                if(ec)
-                    LOGI("socks5 client " << socks5Id << " on recv " << data.size() << " bytes " << ec);
-
-                if(ec)
-                    return;
-
-                for(const auto& onInput: _onInput)
-                    onInput(socks5Id, std::string{data});
-            });
         });
 
-        client->bind_disconnect([socks5Id, this, client, onClose]()
+        client->bind_recv([socks5Id, this](std::string_view data)
+        {
+            asio::error_code ec = asio2::get_last_error();
+            if(ec)
+                LOGI("socks5 client " << socks5Id << " on recv " << data.size() << " bytes " << ec);
+
+            if(ec)
+                return;
+
+            for(const auto& onInput: _onInput)
+                onInput(socks5Id, std::string{data});
+        });
+
+        client->bind_disconnect([socks5Id, onClose]()
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("socks5 client " << socks5Id << " on disconnect " << ec);
