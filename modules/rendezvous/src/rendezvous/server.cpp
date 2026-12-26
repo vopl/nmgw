@@ -148,6 +148,9 @@ namespace rendezvous
             asio::error_code ec = asio2::get_last_error();
             LOGI("rvz-server on gate-intro: " << session->remote_address() << ":" << session->remote_port() << " " << gateId << " " << ec);
 
+            if(gateId)
+                closeReplacedSessions([&gateId](const Client& client){ return client._gateId == gateId; }, session);
+
             auto& idx = _clients.get<ClientBySession>();
             auto iter = idx.find(session);
             if(idx.end() != iter)
@@ -165,6 +168,9 @@ namespace rendezvous
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("rvz-server on entry-intro: " << session->remote_address() << ":" << session->remote_port() << " " << entryId << " " << ec);
+
+            if(entryId)
+                closeReplacedSessions([&entryId](const Client& client){ return client._entryId == entryId; }, session);
 
             auto& idx = _clients.get<ClientBySession>();
             auto iter = idx.find(session);
@@ -346,6 +352,30 @@ namespace rendezvous
         {
             _rpcsServer.stop();
         });
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Server::closeReplacedSessions(const std::function<bool(const Client&)>& hasSameId, const SessionPtr& session)
+    {
+        auto& idx = _clients.get<ClientBySession>();
+        std::vector<SessionPtr> replaced;
+        for(auto iter = idx.begin(); idx.end() != iter; ++iter)
+        {
+            if(iter->_session == session || !hasSameId(*iter))
+                continue;
+
+            // From now on a lookup by id must reach the new session only.
+            idx.modify(iter, [](Client& client){ client._entryId = {}; client._gateId = {}; });
+            replaced.emplace_back(iter->_session);
+        }
+
+        // The replaced connection is already dead, silently: a graceful stop would wait for the TLS
+        // shutdown of a peer that never answers. The failed read completes the disconnect by itself.
+        for(const auto& replacedSession : replaced)
+        {
+            asio::error_code ec;
+            replacedSession->socket().lowest_layer().close(ec);
+        }
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7

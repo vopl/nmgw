@@ -7,6 +7,7 @@
 #include <boost/multi_index/ordered_index.hpp>
 #include <boost/multi_index/sequenced_index.hpp>
 #include <common.hpp>
+#include <functional>
 
 namespace rendezvous
 {
@@ -50,6 +51,10 @@ namespace rendezvous
         >;
 
         Clients _clients;
+
+        // A client that reconnects presents its id on a new session, while the session it left stays until
+        // it times out and keeps answering lookups by id.
+        void closeReplacedSessions(const std::function<bool(const Client&)>& hasSameId, const SessionPtr& session);
 
     private:
         struct Socks5
