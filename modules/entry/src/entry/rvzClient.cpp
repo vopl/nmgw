@@ -65,16 +65,25 @@ namespace entry
                 }, "entry-intro", _entryId);
             }
 
-            _rpcsClient.start_timer("ping", std::chrono::seconds{60}, [this]
+            _rpcsClient.start_timer("ping", utils::pingInterval, [this]
             {
                 if(!_rpcsClient.is_started())
                     return;
 
-                _rpcsClient.async_call([]
+                _rpcsClient.async_call([this]
                 {
                     asio::error_code ec = asio2::get_last_error();
                     LOGI("rvz-client call ping" << " " << ec);
-                }, "ping");
+
+                    if(ec != asio2::rpc::make_error_code(asio2::rpc::error::timed_out))
+                        return;
+
+                    LOGE("rvz-client lost connection to " << _rendezvousHost << ":" << _rendezvousPort << ", reconnecting");
+
+                    // An explicit stop() waits for the peer's TLS close_notify and cancels the auto reconnect,
+                    // so drop the socket instead: the pending read fails and asio2 reconnects by itself.
+                    _rpcsClient.socket().lowest_layer().close(ec);
+                }, utils::pingTimeout, "ping");
             });
         });
 

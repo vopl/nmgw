@@ -59,6 +59,12 @@ namespace utils
     inline static constexpr std::chrono::milliseconds transactionTimeout    = std::chrono::minutes{2};
     inline static constexpr std::chrono::milliseconds silenceTimeout        = std::chrono::hours{1};
 
+    // The connection to the rendezvous can be lost without the socket reporting it, e.g. when a NAT entry
+    // expires while the laptop sleeps: an unanswered ping is the only sign, tcp retransmission gives up
+    // minutes later.
+    inline static constexpr std::chrono::milliseconds pingInterval = std::chrono::seconds{5};
+    inline static constexpr std::chrono::milliseconds pingTimeout  = std::chrono::seconds{10};
+
     template <class Channel>
     void setupTimeouts(Channel& channel)
     {
