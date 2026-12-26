@@ -34,7 +34,10 @@ namespace entry::socks5
                 cb(session, ec);
 
             if(!ec)
+            {
                 utils::setupTimeouts(session);
+                session->set_no_delay(true);
+            }
         });
 
         bind_connect([this](const std::shared_ptr<Session>& session)

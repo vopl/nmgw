@@ -27,6 +27,7 @@ namespace gate::socks5
             if(!ec)
             {
                 utils::setupTimeouts(session);
+                session->set_no_delay(true);
 
                 asio2::socks5::options opts;
                 opts.set_methods(asio2::socks5::method::anonymous);
@@ -116,6 +117,8 @@ namespace gate::socks5
 
             if(ec)
                 onClose();
+            else
+                client->set_no_delay(true);
         });
 
         client->bind_recv([socks5Id, this](std::string_view data)

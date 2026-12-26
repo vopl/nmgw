@@ -56,6 +56,9 @@ namespace entry
             if(ec)
                 return;
 
+            // A reply is a small write following an unacknowledged one: Nagle holds it until the peer's delayed ack.
+            _rpcsClient.set_no_delay(true);
+
             if(_entryId)
             {
                 _rpcsClient.async_call([entryId = _entryId]

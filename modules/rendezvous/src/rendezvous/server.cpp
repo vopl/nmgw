@@ -74,6 +74,9 @@ namespace rendezvous
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("rvz-server on accept " << session->remote_address() << ":" << session->remote_port() << " " << ec);
+
+            if(!ec)
+                session->set_no_delay(true);
         });
 
         _rpcsServer.bind_connect([this](const SessionPtr& session)
