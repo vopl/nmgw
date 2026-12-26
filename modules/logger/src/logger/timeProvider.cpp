@@ -9,8 +9,6 @@ namespace logger
     {
         TimeProvider g_timeProvider{ []{ return std::chrono::system_clock::now(); } };
 
-        char g_buf[64] {};
-
         struct LastState
         {
             std::chrono::system_clock::time_point _timeProvided {};
@@ -18,7 +16,11 @@ namespace logger
 
             std::string_view _strToSecs {};
             std::string_view _str {};
-        } g_lastState {};
+        };
+
+        // The returned view points into this storage, and the Qt thread and the asio2 thread log at the same time.
+        thread_local char      g_buf[64] {};
+        thread_local LastState g_lastState {};
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
