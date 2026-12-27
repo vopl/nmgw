@@ -193,7 +193,11 @@ namespace rendezvous
             auto& idx = _clients.get<ClientByGateId>();
             auto iter = idx.find(gateId);
             if(idx.end() == iter)
+            {
+                LOGW("rvz-server on entry-socks5-open: " << entrySession->remote_address() << ":" << entrySession->remote_port()
+                     << " " << gateId << " - no gate with this id is connected");
                 return common::Socks5Id{};
+            }
 
             ++_socks5IdGen._value;
             common::Socks5Id socks5Id{_socks5IdGen};
