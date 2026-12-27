@@ -32,6 +32,10 @@ namespace gate
             for(const auto& cb: _onConnect)
                 cb(ec);
 
+            // A cancelled connect follows stop() or a change of the rendezvous address: not a failed link.
+            if(ec == asio::error::operation_aborted)
+                return;
+
             if(ec)
             {
                 _backoff.noteFailedAttempt();
