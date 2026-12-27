@@ -149,7 +149,8 @@ namespace rendezvous
             if(gateId)
                 for(const auto& replaced : closeReplacedSessions([&gateId](const Client& client){ return client._gateId == gateId; }, session))
                     LOGW("rvz-server on gate-intro: " << session->remote_address() << ":" << session->remote_port() << " replaces "
-                         << replaced->remote_address() << ":" << replaced->remote_port() << " - two gates use the id " << gateId);
+                         << replaced->remote_address() << ":" << replaced->remote_port() << " - the previous session is open: "
+                         << "a reconnect after a lost link, or a second gate with the id " << gateId);
 
             auto& idx = _clients.get<ClientBySession>();
             auto iter = idx.find(session);
@@ -172,7 +173,8 @@ namespace rendezvous
             if(entryId)
                 for(const auto& replaced : closeReplacedSessions([&entryId](const Client& client){ return client._entryId == entryId; }, session))
                     LOGW("rvz-server on entry-intro: " << session->remote_address() << ":" << session->remote_port() << " replaces "
-                         << replaced->remote_address() << ":" << replaced->remote_port() << " - two entries use the id " << entryId);
+                         << replaced->remote_address() << ":" << replaced->remote_port() << " - the previous session is open: "
+                         << "a reconnect after a lost link, or a second entry with the id " << entryId);
 
             auto& idx = _clients.get<ClientBySession>();
             auto iter = idx.find(session);
