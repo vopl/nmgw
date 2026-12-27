@@ -113,10 +113,12 @@ namespace gate::socks5
         client->bind_connect([socks5Id, onClose, client = client.get()]
         {
             asio::error_code ec = asio2::get_last_error();
-            LOGI("socks5 client " << socks5Id << " on connect " << ec);
-
             if(ec)
+            {
+                // Never happens in a healthy gate, which is what makes it worth an error level.
+                LOGE("socks5 client " << socks5Id << " on connect " << ec);
                 onClose();
+            }
             else
                 client->set_no_delay(true);
         });
