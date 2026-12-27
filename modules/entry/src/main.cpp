@@ -226,6 +226,10 @@ int main(int argc, char* argv[])
 
             setupBridges();
 
+            // A client that came while its gate was absent is held until the gate shows up.
+            for(entry::gui::Bridge* bridge : guiTalk.getBridges())
+                bridge->resumeHeld();
+
             guiTalk.setGateIds(gateIds.values());
         });
     });

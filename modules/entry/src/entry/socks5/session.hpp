@@ -27,6 +27,9 @@ namespace entry::socks5
         void setGateId(const common::GateId& gateId);
         void processOutput(std::string_view data = {});
         void processClose();
+        void armGreetingDeadline();
+        // The gate was absent when this client asked for a tunnel: try again.
+        void resumeHeld();
 
     private:
         void downstreamLogickTick();
@@ -46,9 +49,17 @@ namespace entry::socks5
         common::GateId          _gateId;
         DownstreamState         _downStreamState{};
         common::Socks5Id        _downstreamId{};
-        static constexpr int    _reopenTimerId = 288451;
-
+        static constexpr int    _greetingTimerId = 288451;
         std::deque<std::string> _output;
+
+        // Bytes queued in _output while there is no tunnel; a client that keeps sending without
+        // waiting for a reply is closed instead of being queued without limit.
+        static constexpr std::size_t _maxHeldOutput = 256 * 1024;
+        std::size_t                  _heldOutput{};
+
+        // Set when the session has asked asio2 to stop: the stop completes asynchronously, and what
+        // the client still sends until then must neither be held nor answered.
+        bool                         _closing{};
     };
 
     using SessionPtr = std::shared_ptr<Session>;

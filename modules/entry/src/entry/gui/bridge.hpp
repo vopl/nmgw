@@ -23,6 +23,7 @@ namespace entry::gui
         ~Bridge();
 
         void setRvzClient(RvzClient* rvzClient);
+        void resumeHeld();
 
     public:
         QString  getGateId() const;

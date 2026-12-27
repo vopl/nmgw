@@ -232,7 +232,14 @@ namespace entry
         _rpcsClient.async_call([this, completition, gateId](common::Socks5Id socks5Id)
         {
             asio::error_code ec = asio2::get_last_error();
-            LOGI("rvz-client call entry-socks5-open " << gateId << " -> " << socks5Id << " " << ec);
+            if(!ec && socks5Id == common::Socks5Id{})
+            {
+                LOGW("rvz-client call entry-socks5-open " << gateId << " - no such gate, the client request is held until it shows up");
+            }
+            else
+            {
+                LOGI("rvz-client call entry-socks5-open " << gateId << " -> " << socks5Id << " " << ec);
+            }
 
             if(ec)
             {

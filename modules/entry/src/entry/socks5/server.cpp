@@ -16,6 +16,14 @@ namespace entry::socks5
             for(const auto& cb: _onStart)
                 cb(ec);
 
+            if(ec && _firstStart)
+            {
+                LOGE("tcp-to-socks5 server failed to start on " << _host << ":" << _port << " " << ec);
+                for(const auto& cb: _onFailedStart)
+                    cb(ec);
+            }
+            _firstStart = false;
+
         });
 
         bind_stop([&]
@@ -37,6 +45,7 @@ namespace entry::socks5
             {
                 utils::setupTimeouts(session);
                 session->set_no_delay(true);
+                session->armGreetingDeadline();
             }
         });
 
@@ -129,6 +138,24 @@ namespace entry::socks5
     {
         _started = true;
         Base::start(_host, _port);
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Server::subscribeOnFailedStart(std::function<void(asio::error_code)> cb)
+    {
+        _onFailedStart.emplace_back(std::move(cb));
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Server::resumeHeld()
+    {
+        sessions().for_each([](const SessionPtr& session)
+        {
+            session->post([session]
+            {
+                session->resumeHeld();
+            });
+        });
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7

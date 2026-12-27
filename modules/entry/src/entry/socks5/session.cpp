@@ -1,6 +1,7 @@
 #include "session.hpp"
 #include "../rvzClient.hpp"
 #include <logger.hpp>
+#include <utils.hpp>
 #include <cassert>
 
 namespace entry::socks5
@@ -40,6 +41,7 @@ namespace entry::socks5
             }
             _downStreamState = {};
             _output = {};
+            _heldOutput = {};
 
             _gateId = gateId;
             downstreamLogickTick();
@@ -49,15 +51,36 @@ namespace entry::socks5
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     void Session::processOutput(std::string_view data)
     {
+        if(_closing)
+            return;
+
+        // The tunnel is opened on connect, so this is called with no data before the client speaks:
+        // the greeting deadline counts until the client's first bytes.
+        if(!data.empty())
+            stop_timer(_greetingTimerId);
+
         if(!downstreamWorks())
         {
             if(!data.empty())
+            {
+                if(_heldOutput + data.size() > _maxHeldOutput)
+                {
+                    LOGW("tcp-to-socks5 session " << remote_address() << ":" << remote_port()
+                         << " closed: " << _heldOutput + data.size() << " bytes held without a tunnel");
+                    _closing = true;
+                    stop();
+                    return;
+                }
+
+                _heldOutput += data.size();
                 _output.emplace_back(data);
+            }
             return;
         }
 
         while(!_output.empty())
         {
+            _heldOutput -= _output.front().size();
             _rvzClient->socks5Output(_downstreamId, std::move(_output.front()));
             _output.pop_front();
         }
@@ -69,8 +92,8 @@ namespace entry::socks5
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     void Session::processClose()
     {
-        // The reopen timer and a pending open may complete after the client is gone.
-        stop_timer(_reopenTimerId);
+        // The greeting timer and a pending open may complete after the client is gone.
+        stop_timer(_greetingTimerId);
         if(_downstreamId != common::Socks5Id{})
         {
             _rvzClient->socks5Close(_downstreamId);
@@ -78,6 +101,32 @@ namespace entry::socks5
         }
         _downStreamState = {};
         _output = {};
+        _heldOutput = {};
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Session::armGreetingDeadline()
+    {
+        // Until the client's first bytes: a client that never sends its greeting holds a tunnel of its own.
+        start_timer(_greetingTimerId, utils::handshakeTimeout, 1, [this]
+        {
+            if(!is_started())
+                return;
+
+            LOGI("tcp-to-socks5 session " << remote_address() << ":" << remote_port()
+                 << " closed: no greeting within " << std::chrono::duration_cast<std::chrono::seconds>(utils::handshakeTimeout).count() << " s");
+            stop();
+        });
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Session::resumeHeld()
+    {
+        if(DownstreamState::fail != _downStreamState || !is_started())
+            return;
+
+        _downStreamState = DownstreamState::null;
+        downstreamLogickTick();
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
@@ -138,19 +187,16 @@ namespace entry::socks5
                 }
                 else
                 {
+                    // No gate with this id. The request stays held until the gate list changes, so the
+                    // rendezvous is not asked again, and the client leaves by its own timeout meanwhile.
                     _downStreamState = DownstreamState::fail;
-                    start_timer(_reopenTimerId, std::chrono::seconds{1}, 1, [this]{ downstreamLogickTick();});
                 }
             });
             _downStreamState = DownstreamState::opening;
             break;
         case DownstreamState::opening:
-            break;
         case DownstreamState::work:
-            break;
         case DownstreamState::fail:
-            _downStreamState = DownstreamState::null;
-            start_timer(_reopenTimerId, std::chrono::seconds{1}, 1, [this]{ downstreamLogickTick();});
             break;
         default:
             //std::unreachable();
