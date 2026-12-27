@@ -71,6 +71,70 @@ namespace utils
     inline static constexpr std::chrono::milliseconds pingInterval = std::chrono::seconds{5};
     inline static constexpr std::chrono::milliseconds pingTimeout  = std::chrono::seconds{10};
 
+    // A client that has not sent its socks5 greeting by then is closed: the asio2 timers are armed by
+    // the first receive, which the greeting precedes.
+    inline static constexpr std::chrono::milliseconds handshakeTimeout = std::chrono::seconds{30};
+
+    // Reconnect pacing. Two clients with one id replace each other on every connect, and a fixed 1 s
+    // delay turns that into a storm of TLS handshakes. A link that did not last makes the next attempt
+    // later, a stable one returns the delay to the initial value.
+    class ReconnectBackoff
+    {
+    public:
+        std::chrono::steady_clock::duration delay() const
+        {
+            if(_failedLinks >= 5)
+                return std::chrono::seconds{30};
+
+            return std::chrono::seconds{1} * (1u << _failedLinks);
+        }
+
+        unsigned int failedLinks() const
+        {
+            return _failedLinks;
+        }
+
+        void noteConnected()
+        {
+            _connectedAt = Clock::now();
+        }
+
+        void noteFailedAttempt()
+        {
+            _connectedAt = {};
+            ++_failedLinks;
+        }
+
+        void noteDisconnected()
+        {
+            // An attempt that never connected is counted by noteFailedAttempt already.
+            if(_connectedAt == TimePoint{})
+                return;
+
+            Clock::duration lived = Clock::now() - _connectedAt;
+            _connectedAt = {};
+            if(lived >= stableSession)
+                _failedLinks = 0;
+            else
+                ++_failedLinks;
+        }
+
+        void reset()
+        {
+            _connectedAt = {};
+            _failedLinks = 0;
+        }
+
+    private:
+        using Clock = std::chrono::steady_clock;
+        using TimePoint = Clock::time_point;
+
+        static constexpr Clock::duration stableSession = std::chrono::seconds{30};
+
+        TimePoint     _connectedAt{};
+        unsigned int  _failedLinks{};
+    };
+
     template <class Channel>
     void setupTimeouts(Channel& channel)
     {
