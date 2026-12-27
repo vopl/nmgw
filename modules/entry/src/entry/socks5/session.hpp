@@ -61,8 +61,10 @@ namespace entry::socks5
         // Bytes handed to the rendezvous by calls it has not answered yet. While they are over
         // _maxUnconfirmedOutput, the client socket is left unread, so that a slow link to the
         // rendezvous does not pile the client's data up in the memory; the reading goes on once
-        // they are back at half of it.
-        static constexpr std::size_t _maxUnconfirmedOutput = 256 * 1024;
+        // they are back at half of it. The limit is also a ceiling on the upload rate, about one
+        // window per round trip to the rendezvous, so it is kept above a bandwidth-delay product
+        // of a home link.
+        static constexpr std::size_t _maxUnconfirmedOutput = 1024 * 1024;
         std::size_t                  _unconfirmedOutput{};
         bool                         _readingPaused{};
 
