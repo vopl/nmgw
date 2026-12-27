@@ -56,8 +56,11 @@ namespace entry::socks5
 
         // The tunnel is opened on connect, so this is called with no data before the client speaks:
         // the greeting deadline counts until the client's first bytes.
-        if(!data.empty())
+        if(!data.empty() && _greetingTimerArmed)
+        {
+            _greetingTimerArmed = false;
             stop_timer(_greetingTimerId);
+        }
 
         if(!downstreamWorks())
         {
@@ -108,6 +111,7 @@ namespace entry::socks5
     void Session::armGreetingDeadline()
     {
         // Until the client's first bytes: a client that never sends its greeting holds a tunnel of its own.
+        _greetingTimerArmed = true;
         start_timer(_greetingTimerId, utils::handshakeTimeout, 1, [this]
         {
             if(!is_started())

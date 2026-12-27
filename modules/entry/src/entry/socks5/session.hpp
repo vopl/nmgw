@@ -60,6 +60,10 @@ namespace entry::socks5
         // Set when the session has asked asio2 to stop: the stop completes asynchronously, and what
         // the client still sends until then must neither be held nor answered.
         bool                         _closing{};
+
+        // The greeting timer runs until the client's first bytes. stop_timer costs a post to the io
+        // thread even when the timer is gone, so the flag keeps it to one call per session.
+        bool                         _greetingTimerArmed{};
     };
 
     using SessionPtr = std::shared_ptr<Session>;
