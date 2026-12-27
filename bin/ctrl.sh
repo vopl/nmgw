@@ -12,6 +12,9 @@ case $2 in
     "rendezvous")
         exename=$2
     ;;
+    "gate-cli")
+        exename=$2
+    ;;
     *)
         echo "unrecognized executable: $2"
         exit 1
