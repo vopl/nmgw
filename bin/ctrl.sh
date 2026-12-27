@@ -34,6 +34,8 @@ function my_pidof
 
 function start
 {
+    # cron starts without LANG, and Qt then warns about the "C" locale on every start
+    [ -n "${LANG:-}" ] || export LANG=C.UTF-8
     if [ -f "$dir/nostart" ]; then
         echo "does not start because of $dir/nostart existence"
     else
