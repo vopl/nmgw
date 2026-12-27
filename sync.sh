@@ -110,12 +110,12 @@ do_pack()
 do_push()
 {
     local dest=${NMGW_DEPLOY_DEST:-hunky@$(tr -d '[:space:]' < "$repo/../nmgw-etc/rendezvousHost"):/home/hunky/nmgw}
-    local stage=${1:-$repo/../nmgw-stage-$(date +%Y%m%d)}
+    local stage=${1:-$repo/../nmgw-stage-$(date +%Y%m%d)} name dir
     do_pack "$stage"
-    local target=$dest/$(basename "$stage")
-    rsync -a --delete -e "ssh -p $port" "$stage/" "$target/"
-    ssh -p "$port" "${dest%%:*}" "bash -s check '$target'" < "$0"
-    echo "next on the machine: $target, then install from it and restart with ctrl.sh"
+    name=$(basename "$stage"); dir=${dest#*:}/$name
+    rsync -a --delete -e "ssh -p $port" "$stage/" "$dest/$name/"
+    ssh -p "$port" "${dest%%:*}" "bash -s check '$dir'" < "$0"
+    echo "next on the machine: $dir, then install from it and restart with ctrl.sh"
 }
 
 do_install()
