@@ -4,6 +4,13 @@
 
 namespace gate::socks5
 {
+    namespace
+    {
+        constexpr const char*    listenAddress = "127.9.9.19";
+        constexpr unsigned short listenPort = 17052;
+        constexpr int            handshakeTimerId = 288452;
+    }
+
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     Server::Server()
         : _implServer{utils::initBufferSize, utils::maxBufferSize, *utils::asio2Worker()}
@@ -32,6 +39,14 @@ namespace gate::socks5
                 asio2::socks5::options opts;
                 opts.set_methods(asio2::socks5::method::anonymous);
                 session->set_socks5_options(std::move(opts));
+
+                // The timers set above are armed by the first receive, which the socks5 handshake
+                // precedes: a client that never sends its greeting would stay for good.
+                session->start_timer(handshakeTimerId, utils::handshakeTimeout, 1, [session = session.get()]
+                {
+                    if(!session->is_stopped())
+                        session->stop();
+                });
             }
         });
 
@@ -48,16 +63,27 @@ namespace gate::socks5
 
         });
 
-        _implServer.bind_socks5_handshake([](const ImplSessionPtr& /*session*/)
+        _implServer.bind_socks5_handshake([](const ImplSessionPtr& session)
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("socks5 server on handshake " << ec);
+
+            session->stop_timer(handshakeTimerId);
         });
 
-        _implServer.bind_start([]()
+        _implServer.bind_start([this]()
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("socks5 server on start " << ec);
+
+            if(ec)
+            {
+                // Without the port the gate only looks alive: an entry reaching this id gets a tunnel
+                // served by whoever holds the port, or by nobody.
+                LOGE("socks5 server failed to start on " << listenAddress << ":" << listenPort << " " << ec);
+                for(const auto& cb: _onFailedStart)
+                    cb(ec);
+            }
         });
 
         _implServer.bind_stop([]()
@@ -66,7 +92,13 @@ namespace gate::socks5
             LOGI("socks5 server on stop " << ec);
         });
 
-        _implServer.start("127.9.9.19", 17052);
+        _implServer.start(listenAddress, listenPort);
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Server::subscribeOnFailedStart(std::function<void(asio::error_code)> cb)
+    {
+        _onFailedStart.emplace_back(std::move(cb));
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7

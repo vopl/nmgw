@@ -18,6 +18,9 @@ namespace gate::socks5
         void start();
         void stop();
 
+        // Called when the port could not be taken: the gate is up, but serves no tunnel of its own.
+        void subscribeOnFailedStart(std::function<void(asio::error_code)> cb);
+
         void open(common::Socks5Id socks5Id);
         bool output(common::Socks5Id socks5Id, std::string data);
         void close(common::Socks5Id socks5Id);
@@ -40,5 +43,6 @@ namespace gate::socks5
 
         std::vector<std::function<void(common::Socks5Id, std::string)>>  _onInput;
         std::vector<std::function<void(common::Socks5Id)>>               _onClosed;
+        std::vector<std::function<void(asio::error_code)>>               _onFailedStart;
     };
 }

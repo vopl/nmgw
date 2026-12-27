@@ -73,6 +73,11 @@ int main(int argc, char* argv[])
 
     gate::RvzClient rvzClient;
     gate::socks5::Server socks5Server;
+    socks5Server.subscribeOnFailedStart([](asio::error_code)
+    {
+        // The failure is reported before the event loop runs, and exit() called that early is lost.
+        QMetaObject::invokeMethod(qApp, []{ QCoreApplication::exit(EXIT_FAILURE); }, Qt::QueuedConnection);
+    });
 
     auto actualizeRvzClient = [&]
     {
