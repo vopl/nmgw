@@ -68,9 +68,10 @@ namespace utils
 
     // The connection to the rendezvous can be lost without the socket reporting it, e.g. when a NAT entry
     // expires while the laptop sleeps: an unanswered ping is the only sign, tcp retransmission gives up
-    // minutes later.
+    // minutes later. Even a live path can stall for seconds, up to 13 were seen: a timeout that short
+    // would drop every tunnel of the client, so the timeout keeps a margin above that.
     inline static constexpr std::chrono::milliseconds pingInterval = std::chrono::seconds{5};
-    inline static constexpr std::chrono::milliseconds pingTimeout  = std::chrono::seconds{10};
+    inline static constexpr std::chrono::milliseconds pingTimeout  = std::chrono::seconds{20};
 
     // A client that has not sent its socks5 greeting by then is closed: the asio2 timers are armed by
     // the first receive, which the greeting precedes.
