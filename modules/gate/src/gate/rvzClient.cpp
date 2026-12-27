@@ -33,7 +33,14 @@ namespace gate
                 cb(ec);
 
             if(ec)
+            {
+                _backoff.noteFailedAttempt();
+                // A client that has never connected gets no disconnect, so the delay is set here as well.
+                _rpcsClient.set_auto_reconnect(true, _backoff.delay());
+                logBackoff();
                 return;
+            }
+            _backoff.noteConnected();
 
             // A reply is a small write following an unacknowledged one: Nagle holds it until the peer's delayed ack.
             _rpcsClient.set_no_delay(true);
@@ -73,6 +80,12 @@ namespace gate
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("rvz-client on disconnect " << ec);
+
+            _backoff.noteDisconnected();
+            // asio2 reads the delay only once this handler is over.
+            _rpcsClient.set_auto_reconnect(true, _backoff.delay());
+            logBackoff();
+
             for(const auto& cb: _onDisconnect)
                 cb(ec);
         });
@@ -129,6 +142,7 @@ namespace gate
             {
                 _rpcsClient.post([&]
                 {
+                    resetBackoff();
                     _rpcsClient.stop();
                     if(!_rendezvousHost.empty() && !_rendezvousPort.empty())
                         _rpcsClient.async_start(_rendezvousHost, _rendezvousPort);
@@ -160,6 +174,11 @@ namespace gate
         if(!_started)
         {
             _started = true;
+            // asio2 reads the reconnect options on its io thread, so they are set there as well.
+            _rpcsClient.post([this]
+            {
+                resetBackoff();
+            });
             if(!_rendezvousHost.empty() && !_rendezvousPort.empty())
                 _rpcsClient.async_start(_rendezvousHost, _rendezvousPort);
         }
@@ -173,6 +192,21 @@ namespace gate
         {
             _rpcsClient.stop();
         });
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void RvzClient::logBackoff()
+    {
+        std::chrono::seconds delay = std::chrono::duration_cast<std::chrono::seconds>(_backoff.delay());
+        if(delay > std::chrono::seconds{1})
+            LOGI("rvz-client next reconnect in " << delay.count() << " s after " << _backoff.failedLinks() << " short-lived links");
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void RvzClient::resetBackoff()
+    {
+        _backoff.reset();
+        _rpcsClient.set_auto_reconnect(true, _backoff.delay());
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7

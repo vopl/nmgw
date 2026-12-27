@@ -2,6 +2,7 @@
 
 #include <asio2/rpc/rpcs_client.hpp>
 #include <common.hpp>
+#include <utils.hpp>
 
 namespace gate
 {
@@ -28,11 +29,15 @@ namespace gate
         void socks5Close(common::Socks5Id);
 
     private:
-        asio2::rpcs_client  _rpcsClient;
-        bool                _started{};
-        std::string         _rendezvousHost;
-        std::string         _rendezvousPort;
-        common::GateId      _gateId;
+        void logBackoff();
+        void resetBackoff();
+
+        asio2::rpcs_client      _rpcsClient;
+        bool                    _started{};
+        std::string             _rendezvousHost;
+        std::string             _rendezvousPort;
+        common::GateId          _gateId;
+        utils::ReconnectBackoff _backoff;
 
         std::vector<std::function<void(asio::error_code)>>              _onConnect;
         std::vector<std::function<void(asio::error_code)>>              _onDisconnect;
