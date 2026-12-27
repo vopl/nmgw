@@ -46,17 +46,6 @@ namespace rendezvous
         : _rpcsServer{utils::initBufferSize, utils::maxBufferSize, *utils::asio2Worker()}
     {
         _rpcsServer.set_verify_mode(asio::ssl::verify_peer | asio::ssl::verify_fail_if_no_peer_cert);
-        _rpcsServer.set_cert_buffer(
-                    utils::readAllFile("../etc/ca.crt", ":/etc/ca.crt"),
-                    utils::readAllFile("../etc/server.crt", ":/etc/server.crt"),
-                    utils::readAllFile("../etc/server.key", ":/etc/server.key"),
-                    utils::readAllFile("../etc/server.pswd", ":/etc/server.pswd"));
-        asio::error_code ec = asio2::get_last_error();
-        LOGI("set cert " << ec);
-
-        _rpcsServer.set_dh_buffer(utils::readAllFile("../etc/dh2048.pem", ":/etc/dh2048.pem"));
-        ec = asio2::get_last_error();
-        LOGI("set dh params " << ec);
 
         _rpcsServer.bind_start([&]
         {
@@ -359,6 +348,32 @@ namespace rendezvous
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     void Server::start()
     {
+        // asio2 asserts on an empty certificate without naming the file, and with the assert compiled
+        // out the server only looks alive: every handshake fails.
+        const std::string ca   = utils::readAllFile("../etc/ca.crt", ":/etc/ca.crt");
+        const std::string cert = utils::readAllFile("../etc/server.crt", ":/etc/server.crt");
+        const std::string key  = utils::readAllFile("../etc/server.key", ":/etc/server.key");
+        const std::string pswd = utils::readAllFile("../etc/server.pswd", ":/etc/server.pswd");
+        const std::string dh   = utils::readAllFile("../etc/dh2048.pem", ":/etc/dh2048.pem");
+        if(ca.empty() || cert.empty() || key.empty() || pswd.empty() || dh.empty())
+        {
+            LOGE("rvz-server failed to start: missing or empty in ../etc:"
+                 << (ca.empty() ? " ca.crt" : "") << (cert.empty() ? " server.crt" : "")
+                 << (key.empty() ? " server.key" : "") << (pswd.empty() ? " server.pswd" : "")
+                 << (dh.empty() ? " dh2048.pem" : ""));
+            for(const auto& cb: _onFailedStart)
+                cb(asio::error_code{});
+            return;
+        }
+
+        _rpcsServer.set_cert_buffer(ca, cert, key, pswd);
+        asio::error_code ec = asio2::get_last_error();
+        LOGI("set cert " << ec);
+
+        _rpcsServer.set_dh_buffer(dh);
+        ec = asio2::get_last_error();
+        LOGI("set dh params " << ec);
+
         _rpcsServer.start("0.0.0.0", RENDEZVOUS_PORT);
     }
 

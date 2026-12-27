@@ -23,7 +23,8 @@ namespace rendezvous
         void start();
         void stop();
 
-        // Called once the port could not be taken: the process is up, but rendezvous is not.
+        // Called when the port could not be taken or a certificate file is missing or empty:
+        // the process is up, but rendezvous is not.
         void subscribeOnFailedStart(std::function<void(asio::error_code)> cb);
 
     private:

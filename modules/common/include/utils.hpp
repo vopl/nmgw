@@ -33,17 +33,18 @@ namespace utils
         std::ifstream ifs{path.c_str(), std::ios::in | std::ios::binary | std::ios::ate};
         if(!ifs)
         {
+            const std::string reason = std::error_code{errno, std::generic_category()}.message();
 #ifdef QT_CORE_LIB
             if(!qtPath.empty())
             {
                 // The embedded copy is the one the component was built with, which is not the one
                 // the deployment provides: a certificate mismatch shows up only as a failed handshake.
-                LOGW("unable to open for reading: " << path << " [" << std::error_code{errno, std::generic_category()}.message()
+                LOGW("unable to open for reading: " << path << " [" << reason
                      << "], using the copy built into the executable: " << qtPath);
                 return qtReadAllFile(QString::fromStdString(qtPath)).toStdString();
             }
 #endif
-            LOGE("unable to open for reading: " << path);
+            LOGE("unable to open for reading: " << path << " [" << reason << "]");
             return {};
         }
 

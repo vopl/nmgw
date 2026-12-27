@@ -72,6 +72,10 @@ int main(int argc, char* argv[])
     int exitCode = finish->_promise.get_future().get();
     rvzServer.stop();
 
+    // An outstanding wait keeps the io context running, and the pool's stop waits for it to finish.
+    asio::error_code ec;
+    signalset.cancel(ec);
+
     utils::asio2Worker()->stop();
     LOGI("done");
     return exitCode;
