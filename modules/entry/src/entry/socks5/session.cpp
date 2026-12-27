@@ -69,6 +69,8 @@ namespace entry::socks5
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     void Session::processClose()
     {
+        // The reopen timer and a pending open may complete after the client is gone.
+        stop_timer(_reopenTimerId);
         if(_downstreamId != common::Socks5Id{})
         {
             _rvzClient->socks5Close(_downstreamId);
@@ -81,6 +83,9 @@ namespace entry::socks5
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     void Session::downstreamLogickTick()
     {
+        if(!is_started())
+            return;
+
         if(!_rvzClient || !_gateId)
         {
             _downStreamState = {};
@@ -94,6 +99,15 @@ namespace entry::socks5
             _rvzClient->socks5Open(_gateId, [this, holder = shared_from_this()](common::Socks5Id downstreamId)
             {
                 _downstreamId = downstreamId;
+                if(!is_started())
+                {
+                    // The client left while the open was pending: a tunnel must not outlive its client.
+                    if(downstreamId)
+                        _rvzClient->socks5Close(downstreamId);
+                    _downstreamId = {};
+                    _downStreamState = {};
+                    return;
+                }
                 if(downstreamId)
                 {
                     _downStreamState = DownstreamState::work;
