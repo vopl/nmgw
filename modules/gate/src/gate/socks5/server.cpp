@@ -77,8 +77,7 @@ namespace gate::socks5
             auto implClients = std::move(_implClients);
             for(auto& [socks5Id, client] : implClients)
             {
-                if(client->is_started())
-                    client->stop();
+                client->stop();
             }
 
             if(_implServer.is_started())
@@ -113,12 +112,19 @@ namespace gate::socks5
         client->bind_connect([socks5Id, onClose, client = client.get()]
         {
             asio::error_code ec = asio2::get_last_error();
-            if(ec)
+            if(ec == asio::error::operation_aborted)
+            {
+                // The tunnel was closed while this client was still connecting.
+                LOGI("socks5 client " << socks5Id << " on connect " << ec);
+            }
+            else if(ec)
             {
                 // Never happens in a healthy gate, which is what makes it worth an error level.
                 LOGE("socks5 client " << socks5Id << " on connect " << ec);
-                onClose();
             }
+
+            if(ec)
+                onClose();
             else
                 client->set_no_delay(true);
         });
@@ -173,8 +179,9 @@ namespace gate::socks5
         ImplClientPtr implClient = iter->second;
         _implClients.erase(iter);
 
-        if(implClient->is_started())
-            implClient->stop();
+        // Must also run while the client is still connecting: otherwise nothing owns it once
+        // the connect completes, and the pair with our socks5 server stays open forever.
+        implClient->stop();
 
         for(const auto& onClosed: _onClosed)
             onClosed(socks5Id);
