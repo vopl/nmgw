@@ -41,6 +41,11 @@ namespace std
 
 namespace rendezvous
 {
+    namespace
+    {
+        constexpr const char* listenAddress = "0.0.0.0";
+    }
+
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     Server::Server()
         : _rpcsServer{utils::initBufferSize, utils::maxBufferSize, *utils::asio2Worker()}
@@ -56,7 +61,7 @@ namespace rendezvous
             {
                 // Without the port the process only looks alive: a supervisor that checks the pid starts
                 // nothing in its place, and nothing is served until someone comes to look.
-                LOGE("rvz-server failed to start on 0.0.0.0:" << RENDEZVOUS_PORT << " " << ec);
+                LOGE("rvz-server failed to start on " << listenAddress << ":" << RENDEZVOUS_PORT << " " << ec);
                 for(const auto& cb: _onFailedStart)
                     cb(ec);
             }
@@ -376,7 +381,7 @@ namespace rendezvous
         ec = asio2::get_last_error();
         LOGI("set dh params " << ec);
 
-        _rpcsServer.start("0.0.0.0", RENDEZVOUS_PORT);
+        _rpcsServer.start(listenAddress, RENDEZVOUS_PORT);
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
