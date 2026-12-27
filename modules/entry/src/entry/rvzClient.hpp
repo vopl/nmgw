@@ -29,7 +29,8 @@ namespace entry
         // and the caller has to close its session.
         bool subscribeOnSocks5(common::Socks5Id socks5Id, std::function<void(std::string)> onInput, std::function<void()> onClosed);
 
-        void socks5Output(common::Socks5Id socks5Id, std::string data);
+        // confirmed is called whatever the outcome, so that the caller counts the data as answered.
+        void socks5Output(common::Socks5Id socks5Id, std::string data, std::function<void()> confirmed);
         void socks5Close(common::Socks5Id socks5Id);
 
     private:

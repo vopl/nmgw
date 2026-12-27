@@ -84,12 +84,44 @@ namespace entry::socks5
         while(!_output.empty())
         {
             _heldOutput -= _output.front().size();
-            _rvzClient->socks5Output(_downstreamId, std::move(_output.front()));
+            sendDownstream(std::move(_output.front()));
             _output.pop_front();
         }
 
         if(!data.empty())
-            _rvzClient->socks5Output(_downstreamId, std::string{data});
+            sendDownstream(std::string{data});
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Session::sendDownstream(std::string data)
+    {
+        std::size_t dataSize = data.size();
+        _unconfirmedOutput += dataSize;
+        if(_unconfirmedOutput > _maxUnconfirmedOutput && !_readingPaused)
+        {
+            _readingPaused = true;
+            pause_recv();
+            LOGI("tcp-to-socks5 session " << remote_address() << ":" << remote_port()
+                 << " reading paused: " << _unconfirmedOutput << " bytes not confirmed by the rendezvous");
+        }
+
+        // The rendezvous answers a call once the data is on its way to the gate, so the answers are
+        // what bounds the memory: whatever the client sends beyond the limit waits in its socket.
+        _rvzClient->socks5Output(_downstreamId, std::move(data), [this, holder = shared_from_this(), dataSize]
+        {
+            _unconfirmedOutput -= dataSize;
+
+            if(!_readingPaused || _unconfirmedOutput > _maxUnconfirmedOutput / 2)
+                return;
+
+            _readingPaused = false;
+            if(is_started())
+            {
+                resume_recv();
+                LOGI("tcp-to-socks5 session " << remote_address() << ":" << remote_port()
+                     << " reading resumed: " << _unconfirmedOutput << " bytes not confirmed");
+            }
+        });
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
@@ -105,6 +137,9 @@ namespace entry::socks5
         _downStreamState = {};
         _output = {};
         _heldOutput = {};
+        _readingPaused = false;
+        // A paused read holds the session until it is dropped.
+        resume_recv();
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7

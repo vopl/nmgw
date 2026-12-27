@@ -34,6 +34,7 @@ namespace entry::socks5
     private:
         void downstreamLogickTick();
         bool downstreamWorks() const;
+        void sendDownstream(std::string data);
 
     private:
         enum class DownstreamState
@@ -56,6 +57,14 @@ namespace entry::socks5
         // waiting for a reply is closed instead of being queued without limit.
         static constexpr std::size_t _maxHeldOutput = 256 * 1024;
         std::size_t                  _heldOutput{};
+
+        // Bytes handed to the rendezvous by calls it has not answered yet. While they are over
+        // _maxUnconfirmedOutput, the client socket is left unread, so that a slow link to the
+        // rendezvous does not pile the client's data up in the memory; the reading goes on once
+        // they are back at half of it.
+        static constexpr std::size_t _maxUnconfirmedOutput = 256 * 1024;
+        std::size_t                  _unconfirmedOutput{};
+        bool                         _readingPaused{};
 
         // Set when the session has asked asio2 to stop: the stop completes asynchronously, and what
         // the client still sends until then must neither be held nor answered.

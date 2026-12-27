@@ -324,10 +324,10 @@ namespace entry
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
-    void RvzClient::socks5Output(common::Socks5Id socks5Id, std::string data)
+    void RvzClient::socks5Output(common::Socks5Id socks5Id, std::string data, std::function<void()> confirmed)
     {
         std::size_t dataSize = data.size();
-        _rpcsClient.async_call([this, socks5Id, dataSize]()
+        _rpcsClient.async_call([this, socks5Id, dataSize, confirmed = std::move(confirmed)]() mutable
         {
             asio::error_code ec = asio2::get_last_error();
             if(ec)
@@ -338,6 +338,9 @@ namespace entry
                 activateOnSocks5Closed(socks5Id);
                 socks5Close(socks5Id);
             }
+
+            if(confirmed)
+                confirmed();
         }, "entry-socks5-traf", socks5Id, std::move(data));
     }
 
