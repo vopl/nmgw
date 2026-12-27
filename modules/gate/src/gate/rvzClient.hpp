@@ -29,6 +29,7 @@ namespace gate
         void socks5Close(common::Socks5Id);
 
     private:
+        void dropLink();
         void logBackoff();
         void resetBackoff();
 

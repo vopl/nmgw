@@ -165,27 +165,33 @@ namespace entry::socks5
                 {
                     _downStreamState = DownstreamState::work;
 
-                    _rvzClient->subscribeOnSocks5Input(_downstreamId, [this, holder = shared_from_this()](std::string data)
-                    {
-                        if(!is_started())
-                            return;
-
-                        std::size_t dataSize = data.size();
-                        async_send(std::move(data), [this, dataSize]
+                    if(!_rvzClient->subscribeOnSocks5(_downstreamId,
+                        [this, holder = shared_from_this()](std::string data)
                         {
-                            asio::error_code ec = asio2::get_last_error();
-                            if(ec)
-                                LOGI("tcp-to-socks5 session " << remote_address() << ":" << remote_port() << " sent " << dataSize << " bytes " << ec);
-                        });
-                    });
+                            if(!is_started())
+                                return;
 
-                    _rvzClient->subscribeOnSocks5Closed(_downstreamId, [this, holder = shared_from_this()]
+                            std::size_t dataSize = data.size();
+                            async_send(std::move(data), [this, dataSize]
+                            {
+                                asio::error_code ec = asio2::get_last_error();
+                                if(ec)
+                                    LOGI("tcp-to-socks5 session " << remote_address() << ":" << remote_port() << " sent " << dataSize << " bytes " << ec);
+                            });
+                        },
+                        [this, holder = shared_from_this()]
+                        {
+                            if(!is_started())
+                                return;
+
+                            stop();
+                        }))
                     {
-                        if(!is_started())
-                            return;
-
+                        // The tunnel is closing since its id went to one more session.
+                        _closing = true;
                         stop();
-                    });
+                        return;
+                    }
 
                     processOutput();
                 }

@@ -120,10 +120,18 @@ namespace gate::socks5
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     void Server::open(common::Socks5Id socks5Id)
     {
+        if(_implClients.find(socks5Id) != _implClients.end())
+        {
+            // The rendezvous has given this id to a second tunnel, and the old client would mix the data
+            // of the two: the tunnel is closed, and the entry closes both client sessions.
+            LOGE("socks5 client " << socks5Id << " opened twice, the tunnel is closed");
+            close(socks5Id);
+            return;
+        }
+
         auto [iter, inserted] = _implClients.emplace(
                                     socks5Id,
                                     std::make_shared<ImplClient>(utils::initBufferSize, utils::maxBufferSize, *utils::asio2Worker()));
-        assert(inserted);
         ImplClientPtr client = iter->second;
         utils::setupTimeouts(client);
 

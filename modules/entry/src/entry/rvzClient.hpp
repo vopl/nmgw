@@ -25,13 +25,15 @@ namespace entry
     public:
         void socks5Open(const common::GateId& gateId, std::function<void(common::Socks5Id)>);
 
-        void subscribeOnSocks5Input(common::Socks5Id socks5Id, std::function<void(std::string)>);
-        void subscribeOnSocks5Closed(common::Socks5Id socks5Id, std::function<void()>);
+        // false: the rendezvous has given this id to another session as well; the tunnel is closing,
+        // and the caller has to close its session.
+        bool subscribeOnSocks5(common::Socks5Id socks5Id, std::function<void(std::string)> onInput, std::function<void()> onClosed);
 
         void socks5Output(common::Socks5Id socks5Id, std::string data);
         void socks5Close(common::Socks5Id socks5Id);
 
     private:
+        void dropLink();
         void activateOnSocks5Input(common::Socks5Id socks5Id, std::string data);
         void activateOnSocks5Closed(common::Socks5Id socks5Id);
 

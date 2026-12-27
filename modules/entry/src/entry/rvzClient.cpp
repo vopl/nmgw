@@ -1,7 +1,6 @@
 #include "rvzClient.hpp"
 #include <utils.hpp>
 #include <logger.hpp>
-#include <cassert>
 
 namespace std
 {
@@ -49,11 +48,14 @@ namespace entry
         _rpcsClient.bind_connect([this]
         {
             asio::error_code ec = asio2::get_last_error();
-            LOGI("rvz-client on connect " << ec);
+            if(ec && ec != asio::error::operation_aborted)
+                LOGE("rvz-client failed to connect to " << _rendezvousHost << ":" << _rendezvousPort << " " << ec);
+            else
+                LOGI("rvz-client on connect " << ec);
             for(const auto& cb: _onConnect)
                 cb(ec);
 
-            // A cancelled attempt never reached the link: no failed link to count.
+            // A cancelled attempt never reached the link: neither an error to log nor a failed link to count.
             if(ec == asio::error::operation_aborted)
                 return;
 
@@ -94,9 +96,7 @@ namespace entry
 
                     LOGE("rvz-client lost connection to " << _rendezvousHost << ":" << _rendezvousPort << ", reconnecting");
 
-                    // An explicit stop() waits for the peer's TLS close_notify and cancels the auto reconnect,
-                    // so drop the socket instead: the pending read fails and asio2 reconnects by itself.
-                    _rpcsClient.socket().lowest_layer().close(ec);
+                    dropLink();
                 }, utils::pingTimeout, "ping");
             });
         });
@@ -180,6 +180,7 @@ namespace entry
                 _rpcsClient.post([&]
                 {
                     resetBackoff();
+                    dropLink();
                     _rpcsClient.stop();
                     if(!_rendezvousHost.empty() && !_rendezvousPort.empty())
                         _rpcsClient.async_start(_rendezvousHost, _rendezvousPort);
@@ -227,8 +228,19 @@ namespace entry
         _started = false;
         _rpcsClient.post([&]
         {
+            dropLink();
             _rpcsClient.stop();
         });
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void RvzClient::dropLink()
+    {
+        // An explicit stop() waits for the peer's TLS close_notify, which a dead peer never sends, and
+        // cancels the auto reconnect. A closed socket fails the pending read at once instead: stop()
+        // after it is done without waiting, and without a stop() asio2 reconnects by itself.
+        asio::error_code ec;
+        _rpcsClient.socket().lowest_layer().close(ec);
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
@@ -293,21 +305,22 @@ namespace entry
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
-    void RvzClient::subscribeOnSocks5Input(common::Socks5Id socks5Id, std::function<void(std::string)> cb)
+    bool RvzClient::subscribeOnSocks5(common::Socks5Id socks5Id, std::function<void(std::string)> onInput, std::function<void()> onClosed)
     {
-        auto [iter, inserted] = _onSocks5Input.emplace(socks5Id, std::move(cb));
-        assert(inserted);
-        (void)iter;
-        (void)inserted;
-    }
+        bool inserted = _onSocks5Input.emplace(socks5Id, std::move(onInput)).second;
+        if(!inserted)
+        {
+            // The rendezvous has given this id to a second session, and nothing tells the two apart:
+            // the tunnel is closed and both clients reconnect. The elder session is closed here, and
+            // its own close makes the rendezvous close the tunnel.
+            LOGE("rvz-client socks5 " << socks5Id << " opened by a second session, the tunnel is closed");
 
-    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
-    void RvzClient::subscribeOnSocks5Closed(common::Socks5Id socks5Id, std::function<void()> cb)
-    {
-        auto [iter, inserted] = _onSocks5Closed.emplace(socks5Id, std::move(cb));
-        assert(inserted);
-        (void)iter;
-        (void)inserted;
+            activateOnSocks5Closed(socks5Id);
+            return false;
+        }
+
+        _onSocks5Closed.emplace(socks5Id, std::move(onClosed));
+        return true;
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
