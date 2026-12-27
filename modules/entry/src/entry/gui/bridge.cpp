@@ -1,5 +1,7 @@
 #include "bridge.hpp"
+#include <utils.hpp>
 #include <QCoreApplication>
+#include <future>
 
 namespace entry::gui
 {
@@ -60,6 +62,12 @@ namespace entry::gui
     Bridge::~Bridge()
     {
         QObject::disconnect();
+
+        // Tasks posted by setup() refer to the server: let them run before it goes.
+        std::promise<void> posted;
+        auto postedDone = posted.get_future();
+        utils::asio2Worker()->post([&posted]{ posted.set_value(); });
+        postedDone.wait();
 
         _socks5Server.stop();
 

@@ -31,6 +31,7 @@ namespace entry::socks5
 
     private:
         RvzClient*      _rvzClient{};
+        std::string     _endpoint;
         std::string     _host;
         std::string     _port;
         common::GateId  _gateId;
