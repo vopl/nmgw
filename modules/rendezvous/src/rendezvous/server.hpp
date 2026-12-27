@@ -23,11 +23,15 @@ namespace rendezvous
         void start();
         void stop();
 
+        // Called once the port could not be taken: the process is up, but rendezvous is not.
+        void subscribeOnFailedStart(std::function<void(asio::error_code)> cb);
+
     private:
         void distributeGateList(const SessionPtr& target = {});
 
     private:
         asio2::rpcs_server _rpcsServer;
+        std::vector<std::function<void(asio::error_code)>> _onFailedStart;
 
     private:
         struct Client
@@ -53,8 +57,8 @@ namespace rendezvous
         Clients _clients;
 
         // A client that reconnects presents its id on a new session, while the session it left stays until
-        // it times out and keeps answering lookups by id.
-        void closeReplacedSessions(const std::function<bool(const Client&)>& hasSameId, const SessionPtr& session);
+        // it times out and keeps answering lookups by id. Returns the sessions that were closed.
+        std::vector<SessionPtr> closeReplacedSessions(const std::function<bool(const Client&)>& hasSameId, const SessionPtr& session);
 
     private:
         struct Socks5

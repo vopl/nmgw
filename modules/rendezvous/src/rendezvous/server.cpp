@@ -62,6 +62,15 @@ namespace rendezvous
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("rvz-server on start: " << _rpcsServer.listen_address() << ":" << _rpcsServer.listen_port() << " " << ec);
+
+            if(ec)
+            {
+                // Without the port the process only looks alive: a supervisor that checks the pid starts
+                // nothing in its place, and nothing is served until someone comes to look.
+                LOGE("rvz-server failed to start on 0.0.0.0:" << RENDEZVOUS_PORT << " " << ec);
+                for(const auto& cb: _onFailedStart)
+                    cb(ec);
+            }
         });
 
         _rpcsServer.bind_stop([&]
@@ -149,7 +158,9 @@ namespace rendezvous
             LOGI("rvz-server on gate-intro: " << session->remote_address() << ":" << session->remote_port() << " " << gateId << " " << ec);
 
             if(gateId)
-                closeReplacedSessions([&gateId](const Client& client){ return client._gateId == gateId; }, session);
+                for(const auto& replaced : closeReplacedSessions([&gateId](const Client& client){ return client._gateId == gateId; }, session))
+                    LOGW("rvz-server on gate-intro: " << session->remote_address() << ":" << session->remote_port() << " replaces "
+                         << replaced->remote_address() << ":" << replaced->remote_port() << " - two gates use the id " << gateId);
 
             auto& idx = _clients.get<ClientBySession>();
             auto iter = idx.find(session);
@@ -170,7 +181,9 @@ namespace rendezvous
             LOGI("rvz-server on entry-intro: " << session->remote_address() << ":" << session->remote_port() << " " << entryId << " " << ec);
 
             if(entryId)
-                closeReplacedSessions([&entryId](const Client& client){ return client._entryId == entryId; }, session);
+                for(const auto& replaced : closeReplacedSessions([&entryId](const Client& client){ return client._entryId == entryId; }, session))
+                    LOGW("rvz-server on entry-intro: " << session->remote_address() << ":" << session->remote_port() << " replaces "
+                         << replaced->remote_address() << ":" << replaced->remote_port() << " - two entries use the id " << entryId);
 
             auto& idx = _clients.get<ClientBySession>();
             auto iter = idx.find(session);
@@ -359,7 +372,13 @@ namespace rendezvous
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
-    void Server::closeReplacedSessions(const std::function<bool(const Client&)>& hasSameId, const SessionPtr& session)
+    void Server::subscribeOnFailedStart(std::function<void(asio::error_code)> cb)
+    {
+        _onFailedStart.emplace_back(std::move(cb));
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    std::vector<Server::SessionPtr> Server::closeReplacedSessions(const std::function<bool(const Client&)>& hasSameId, const SessionPtr& session)
     {
         auto& idx = _clients.get<ClientBySession>();
         std::vector<SessionPtr> replaced;
@@ -380,6 +399,7 @@ namespace rendezvous
             asio::error_code ec;
             replacedSession->socket().lowest_layer().close(ec);
         }
+        return replaced;
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
