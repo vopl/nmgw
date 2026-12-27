@@ -137,6 +137,10 @@ namespace entry::socks5
     void Server::start()
     {
         _started = true;
+        // setup() leaves no address for a bad endpoint: the bridge then serves nothing until it is fixed.
+        if(_host.empty() || _port.empty())
+            return;
+
         Base::start(_host, _port);
     }
 
