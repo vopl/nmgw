@@ -12,9 +12,20 @@ namespace entry::socks5
         bind_start([&]
         {
             asio::error_code ec = asio2::get_last_error();
-            LOGI("tcp-to-socks5 server on start " << listen_address() << ":" << listen_port() << " " << ec);
             for(const auto& cb: _onStart)
                 cb(ec);
+
+            if(ec)
+                LOGE("tcp-to-socks5 server failed to start on " << _host << ":" << _port << " " << ec);
+            else
+                LOGI("tcp-to-socks5 server on start " << listen_address() << ":" << listen_port());
+
+            if(ec && _firstStart)
+            {
+                for(const auto& cb: _onFailedStart)
+                    cb(ec);
+            }
+            _firstStart = false;
 
         });
 
@@ -34,7 +45,11 @@ namespace entry::socks5
                 cb(session, ec);
 
             if(!ec)
+            {
                 utils::setupTimeouts(session);
+                session->set_no_delay(true);
+                session->armGreetingDeadline();
+            }
         });
 
         bind_connect([this](const std::shared_ptr<Session>& session)
@@ -90,34 +105,42 @@ namespace entry::socks5
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     void Server::setup(std::string_view gateId, std::string_view endpoint)
     {
-        _gateId = common::GateId{std::string{gateId}};
-
-        static const std::regex rex(R"(^([\w.-]+(?:\.[\w\.-]+)+):([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$)");
-        std::match_results<std::string_view::const_iterator> rexMatch;
-        if(!std::regex_match(endpoint.begin(), endpoint.end(), rexMatch, rex))
+        if(endpoint != _endpoint)
         {
-            LOGE("bad endpoint: " << std::quoted(endpoint));
-            _host.clear();
-            _port.clear();
-            stop();
-            return;
-        }
+            _endpoint = endpoint;
 
-        if(_host != rexMatch[1] || _port != rexMatch[2])
-        {
-            _host = rexMatch[1];
-            _port = rexMatch[2];
-
-            if(_started)
+            static const std::regex rex(R"(^([\w.-]+(?:\.[\w\.-]+)+):([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$)");
+            std::match_results<std::string_view::const_iterator> rexMatch;
+            if(!std::regex_match(endpoint.begin(), endpoint.end(), rexMatch, rex))
             {
-                stop();
-                start();
+                LOGE("bad endpoint: " << std::quoted(endpoint));
+
+                // The bridge stays enabled, so that a fixed endpoint starts it again.
+                _host.clear();
+                _port.clear();
+                Base::stop();
+            }
+            else if(_host != rexMatch[1] || _port != rexMatch[2])
+            {
+                _host = rexMatch[1];
+                _port = rexMatch[2];
+
+                if(_started)
+                {
+                    stop();
+                    start();
+                }
             }
         }
 
-        sessions().for_each([&](const SessionPtr& session)
+        // Sessions belong to the io thread, and so does the gate id they read.
+        utils::asio2Worker()->post([this, gateId = common::GateId{std::string{gateId}}]
         {
-            session->setGateId(_gateId);
+            _gateId = gateId;
+            sessions().for_each([&](const SessionPtr& session)
+            {
+                session->setGateId(_gateId);
+            });
         });
     }
 
@@ -125,7 +148,29 @@ namespace entry::socks5
     void Server::start()
     {
         _started = true;
+        // setup() leaves no address for a bad endpoint: the bridge then serves nothing until it is fixed.
+        if(_host.empty() || _port.empty())
+            return;
+
         Base::start(_host, _port);
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Server::subscribeOnFailedStart(std::function<void(asio::error_code)> cb)
+    {
+        _onFailedStart.emplace_back(std::move(cb));
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Server::resumeHeld()
+    {
+        sessions().for_each([](const SessionPtr& session)
+        {
+            session->post([session]
+            {
+                session->resumeHeld();
+            });
+        });
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7

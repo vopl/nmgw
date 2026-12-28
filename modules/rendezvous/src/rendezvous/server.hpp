@@ -7,6 +7,7 @@
 #include <boost/multi_index/ordered_index.hpp>
 #include <boost/multi_index/sequenced_index.hpp>
 #include <common.hpp>
+#include <functional>
 
 namespace rendezvous
 {
@@ -22,11 +23,16 @@ namespace rendezvous
         void start();
         void stop();
 
+        // Called when the port could not be taken or a certificate file is missing or empty:
+        // the process is up, but rendezvous is not.
+        void subscribeOnFailedStart(std::function<void(asio::error_code)> cb);
+
     private:
         void distributeGateList(const SessionPtr& target = {});
 
     private:
         asio2::rpcs_server _rpcsServer;
+        std::vector<std::function<void(asio::error_code)>> _onFailedStart;
 
     private:
         struct Client
@@ -50,6 +56,10 @@ namespace rendezvous
         >;
 
         Clients _clients;
+
+        // A client that reconnects presents its id on a new session, while the session it left stays until
+        // it times out and keeps answering lookups by id. Returns the sessions that were closed.
+        std::vector<SessionPtr> closeReplacedSessions(const std::function<bool(const Client&)>& hasSameId, const SessionPtr& session);
 
     private:
         struct Socks5

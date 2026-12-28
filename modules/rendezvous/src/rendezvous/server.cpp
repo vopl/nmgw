@@ -41,27 +41,30 @@ namespace std
 
 namespace rendezvous
 {
+    namespace
+    {
+        constexpr const char* listenAddress = "0.0.0.0";
+    }
+
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     Server::Server()
         : _rpcsServer{utils::initBufferSize, utils::maxBufferSize, *utils::asio2Worker()}
     {
         _rpcsServer.set_verify_mode(asio::ssl::verify_peer | asio::ssl::verify_fail_if_no_peer_cert);
-        _rpcsServer.set_cert_buffer(
-                    utils::readAllFile("../etc/ca.crt", ":/etc/ca.crt"),
-                    utils::readAllFile("../etc/server.crt", ":/etc/server.crt"),
-                    utils::readAllFile("../etc/server.key", ":/etc/server.key"),
-                    utils::readAllFile("../etc/server.pswd", ":/etc/server.pswd"));
-        asio::error_code ec = asio2::get_last_error();
-        LOGI("set cert " << ec);
-
-        _rpcsServer.set_dh_buffer(utils::readAllFile("../etc/dh2048.pem", ":/etc/dh2048.pem"));
-        ec = asio2::get_last_error();
-        LOGI("set dh params " << ec);
 
         _rpcsServer.bind_start([&]
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("rvz-server on start: " << _rpcsServer.listen_address() << ":" << _rpcsServer.listen_port() << " " << ec);
+
+            if(ec)
+            {
+                // Without the port the process only looks alive: a supervisor that checks the pid starts
+                // nothing in its place, and nothing is served until someone comes to look.
+                LOGE("rvz-server failed to start on " << listenAddress << ":" << RENDEZVOUS_PORT << " " << ec);
+                for(const auto& cb: _onFailedStart)
+                    cb(ec);
+            }
         });
 
         _rpcsServer.bind_stop([&]
@@ -74,6 +77,9 @@ namespace rendezvous
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("rvz-server on accept " << session->remote_address() << ":" << session->remote_port() << " " << ec);
+
+            if(!ec)
+                session->set_no_delay(true);
         });
 
         _rpcsServer.bind_connect([this](const SessionPtr& session)
@@ -145,6 +151,12 @@ namespace rendezvous
             asio::error_code ec = asio2::get_last_error();
             LOGI("rvz-server on gate-intro: " << session->remote_address() << ":" << session->remote_port() << " " << gateId << " " << ec);
 
+            if(gateId)
+                for(const auto& replaced : closeReplacedSessions([&gateId](const Client& client){ return client._gateId == gateId; }, session))
+                    LOGW("rvz-server on gate-intro: " << session->remote_address() << ":" << session->remote_port() << " replaces "
+                         << replaced->remote_address() << ":" << replaced->remote_port() << " - the previous session is open: "
+                         << "a reconnect after a lost link, or a second gate with the id " << gateId);
+
             auto& idx = _clients.get<ClientBySession>();
             auto iter = idx.find(session);
             if(idx.end() != iter)
@@ -162,6 +174,12 @@ namespace rendezvous
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("rvz-server on entry-intro: " << session->remote_address() << ":" << session->remote_port() << " " << entryId << " " << ec);
+
+            if(entryId)
+                for(const auto& replaced : closeReplacedSessions([&entryId](const Client& client){ return client._entryId == entryId; }, session))
+                    LOGW("rvz-server on entry-intro: " << session->remote_address() << ":" << session->remote_port() << " replaces "
+                         << replaced->remote_address() << ":" << replaced->remote_port() << " - the previous session is open: "
+                         << "a reconnect after a lost link, or a second entry with the id " << entryId);
 
             auto& idx = _clients.get<ClientBySession>();
             auto iter = idx.find(session);
@@ -184,7 +202,11 @@ namespace rendezvous
             auto& idx = _clients.get<ClientByGateId>();
             auto iter = idx.find(gateId);
             if(idx.end() == iter)
+            {
+                LOGW("rvz-server on entry-socks5-open: " << entrySession->remote_address() << ":" << entrySession->remote_port()
+                     << " " << gateId << " - no gate with this id is connected");
                 return common::Socks5Id{};
+            }
 
             ++_socks5IdGen._value;
             common::Socks5Id socks5Id{_socks5IdGen};
@@ -333,7 +355,33 @@ namespace rendezvous
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
     void Server::start()
     {
-        _rpcsServer.start("0.0.0.0", RENDEZVOUS_PORT);
+        // asio2 asserts on an empty certificate without naming the file, and with the assert compiled
+        // out the server only looks alive: every handshake fails.
+        const std::string ca   = utils::readAllFile("../etc/ca.crt", ":/etc/ca.crt");
+        const std::string cert = utils::readAllFile("../etc/server.crt", ":/etc/server.crt");
+        const std::string key  = utils::readAllFile("../etc/server.key", ":/etc/server.key");
+        const std::string pswd = utils::readAllFile("../etc/server.pswd", ":/etc/server.pswd");
+        const std::string dh   = utils::readAllFile("../etc/dh2048.pem", ":/etc/dh2048.pem");
+        if(ca.empty() || cert.empty() || key.empty() || pswd.empty() || dh.empty())
+        {
+            LOGE("rvz-server failed to start: missing or empty in ../etc:"
+                 << (ca.empty() ? " ca.crt" : "") << (cert.empty() ? " server.crt" : "")
+                 << (key.empty() ? " server.key" : "") << (pswd.empty() ? " server.pswd" : "")
+                 << (dh.empty() ? " dh2048.pem" : ""));
+            for(const auto& cb: _onFailedStart)
+                cb(asio::error_code{});
+            return;
+        }
+
+        _rpcsServer.set_cert_buffer(ca, cert, key, pswd);
+        asio::error_code ec = asio2::get_last_error();
+        LOGI("set cert " << ec);
+
+        _rpcsServer.set_dh_buffer(dh);
+        ec = asio2::get_last_error();
+        LOGI("set dh params " << ec);
+
+        _rpcsServer.start(listenAddress, RENDEZVOUS_PORT);
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
@@ -343,6 +391,37 @@ namespace rendezvous
         {
             _rpcsServer.stop();
         });
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Server::subscribeOnFailedStart(std::function<void(asio::error_code)> cb)
+    {
+        _onFailedStart.emplace_back(std::move(cb));
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    std::vector<Server::SessionPtr> Server::closeReplacedSessions(const std::function<bool(const Client&)>& hasSameId, const SessionPtr& session)
+    {
+        auto& idx = _clients.get<ClientBySession>();
+        std::vector<SessionPtr> replaced;
+        for(auto iter = idx.begin(); idx.end() != iter; ++iter)
+        {
+            if(iter->_session == session || !hasSameId(*iter))
+                continue;
+
+            // From now on a lookup by id must reach the new session only.
+            idx.modify(iter, [](Client& client){ client._entryId = {}; client._gateId = {}; });
+            replaced.emplace_back(iter->_session);
+        }
+
+        // The replaced connection is already dead, silently: a graceful stop would wait for the TLS
+        // shutdown of a peer that never answers. The failed read completes the disconnect by itself.
+        for(const auto& replacedSession : replaced)
+        {
+            asio::error_code ec;
+            replacedSession->socket().lowest_layer().close(ec);
+        }
+        return replaced;
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7

@@ -12,6 +12,9 @@ case $2 in
     "rendezvous")
         exename=$2
     ;;
+    "gate-cli")
+        exename=$2
+    ;;
     *)
         echo "unrecognized executable: $2"
         exit 1
@@ -31,6 +34,9 @@ function my_pidof
 
 function start
 {
+    # cron starts without LANG, and an interactive shell may pass a non-UTF-8 one: Qt warns about
+    # the locale on every such start, so the services always run in one fixed locale
+    export LANG=C.UTF-8
     if [ -f "$dir/nostart" ]; then
         echo "does not start because of $dir/nostart existence"
     else

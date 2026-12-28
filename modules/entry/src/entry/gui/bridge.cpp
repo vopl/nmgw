@@ -1,4 +1,7 @@
 #include "bridge.hpp"
+#include <utils.hpp>
+#include <QCoreApplication>
+#include <future>
 
 namespace entry::gui
 {
@@ -14,6 +17,11 @@ namespace entry::gui
             });
         });
 
+        _socks5Server.subscribeOnFailedStart([](asio::error_code)
+        {
+            // The failure is reported before the event loop runs, and exit() called that early is lost.
+            QMetaObject::invokeMethod(qApp, []{ QCoreApplication::exit(EXIT_FAILURE); }, Qt::QueuedConnection);
+        });
         _socks5Server.subscribeOnStop([&](const std::error_code& /*ec*/)
         {
             QMetaObject::invokeMethod(this, [this]
@@ -55,6 +63,12 @@ namespace entry::gui
     {
         QObject::disconnect();
 
+        // Tasks posted by setup() refer to the server: let them run before it goes.
+        std::promise<void> posted;
+        auto postedDone = posted.get_future();
+        utils::asio2Worker()->post([&posted]{ posted.set_value(); });
+        postedDone.wait();
+
         _socks5Server.stop();
 
         while(!_socks5Sessions.empty())
@@ -71,6 +85,11 @@ namespace entry::gui
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void Bridge::resumeHeld()
+    {
+        _socks5Server.resumeHeld();
+    }
+
     void Bridge::setRvzClient(RvzClient* rvzClient)
     {
         _socks5Server.setRvzClient(rvzClient);

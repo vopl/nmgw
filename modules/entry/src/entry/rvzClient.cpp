@@ -1,7 +1,6 @@
 #include "rvzClient.hpp"
 #include <utils.hpp>
 #include <logger.hpp>
-#include <cassert>
 
 namespace std
 {
@@ -49,12 +48,29 @@ namespace entry
         _rpcsClient.bind_connect([this]
         {
             asio::error_code ec = asio2::get_last_error();
-            LOGI("rvz-client on connect " << ec);
+            if(ec && ec != asio::error::operation_aborted)
+                LOGE("rvz-client failed to connect to " << _rendezvousHost << ":" << _rendezvousPort << " " << ec);
+            else
+                LOGI("rvz-client on connect " << ec);
             for(const auto& cb: _onConnect)
                 cb(ec);
 
-            if(ec)
+            // A cancelled attempt never reached the link: neither an error to log nor a failed link to count.
+            if(ec == asio::error::operation_aborted)
                 return;
+
+            if(ec)
+            {
+                _backoff.noteFailedAttempt();
+                // A client that has never connected gets no disconnect, so the delay is set here as well.
+                _rpcsClient.set_auto_reconnect(true, _backoff.delay());
+                logBackoff();
+                return;
+            }
+            _backoff.noteConnected();
+
+            // A reply is a small write following an unacknowledged one: Nagle holds it until the peer's delayed ack.
+            _rpcsClient.set_no_delay(true);
 
             if(_entryId)
             {
@@ -65,16 +81,23 @@ namespace entry
                 }, "entry-intro", _entryId);
             }
 
-            _rpcsClient.start_timer("ping", std::chrono::seconds{60}, [this]
+            _rpcsClient.start_timer("ping", utils::pingInterval, [this]
             {
                 if(!_rpcsClient.is_started())
                     return;
 
-                _rpcsClient.async_call([]
+                _rpcsClient.async_call([this]
                 {
                     asio::error_code ec = asio2::get_last_error();
                     LOGI("rvz-client call ping" << " " << ec);
-                }, "ping");
+
+                    if(ec != asio2::rpc::make_error_code(asio2::rpc::error::timed_out))
+                        return;
+
+                    LOGE("rvz-client lost connection to " << _rendezvousHost << ":" << _rendezvousPort << ", reconnecting");
+
+                    dropLink();
+                }, utils::pingTimeout, "ping");
             });
         });
 
@@ -82,6 +105,12 @@ namespace entry
         {
             asio::error_code ec = asio2::get_last_error();
             LOGI("rvz-client on disconnect " << ec);
+
+            _backoff.noteDisconnected();
+            // asio2 reads the delay only once this handler is over.
+            _rpcsClient.set_auto_reconnect(true, _backoff.delay());
+            logBackoff();
+
             for(const auto& cb: _onDisconnect)
                 cb(ec);
 
@@ -150,6 +179,8 @@ namespace entry
             {
                 _rpcsClient.post([&]
                 {
+                    resetBackoff();
+                    dropLink();
                     _rpcsClient.stop();
                     if(!_rendezvousHost.empty() && !_rendezvousPort.empty())
                         _rpcsClient.async_start(_rendezvousHost, _rendezvousPort);
@@ -181,6 +212,11 @@ namespace entry
         if(!_started)
         {
             _started = true;
+            // asio2 reads the reconnect options on its io thread, so they are set there as well.
+            _rpcsClient.post([this]
+            {
+                resetBackoff();
+            });
             if(!_rendezvousHost.empty() && !_rendezvousPort.empty())
                 _rpcsClient.async_start(_rendezvousHost, _rendezvousPort);
         }
@@ -192,8 +228,34 @@ namespace entry
         _started = false;
         _rpcsClient.post([&]
         {
+            dropLink();
             _rpcsClient.stop();
         });
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void RvzClient::dropLink()
+    {
+        // An explicit stop() waits for the peer's TLS close_notify, which a dead peer never sends, and
+        // cancels the auto reconnect. A closed socket fails the pending read at once instead: stop()
+        // after it is done without waiting, and without a stop() asio2 reconnects by itself.
+        asio::error_code ec;
+        _rpcsClient.socket().lowest_layer().close(ec);
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void RvzClient::logBackoff()
+    {
+        std::chrono::seconds delay = std::chrono::duration_cast<std::chrono::seconds>(_backoff.delay());
+        if(delay > std::chrono::seconds{1})
+            LOGI("rvz-client next reconnect in " << delay.count() << " s after " << _backoff.failedLinks() << " short-lived links");
+    }
+
+    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
+    void RvzClient::resetBackoff()
+    {
+        _backoff.reset();
+        _rpcsClient.set_auto_reconnect(true, _backoff.delay());
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
@@ -220,7 +282,14 @@ namespace entry
         _rpcsClient.async_call([this, completition, gateId](common::Socks5Id socks5Id)
         {
             asio::error_code ec = asio2::get_last_error();
-            LOGI("rvz-client call entry-socks5-open " << gateId << " -> " << socks5Id << " " << ec);
+            if(!ec && socks5Id == common::Socks5Id{})
+            {
+                LOGW("rvz-client call entry-socks5-open " << gateId << " - no such gate, the client request is held until it shows up");
+            }
+            else
+            {
+                LOGI("rvz-client call entry-socks5-open " << gateId << " -> " << socks5Id << " " << ec);
+            }
 
             if(ec)
             {
@@ -236,28 +305,29 @@ namespace entry
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
-    void RvzClient::subscribeOnSocks5Input(common::Socks5Id socks5Id, std::function<void(std::string)> cb)
+    bool RvzClient::subscribeOnSocks5(common::Socks5Id socks5Id, std::function<void(std::string)> onInput, std::function<void()> onClosed)
     {
-        auto [iter, inserted] = _onSocks5Input.emplace(socks5Id, std::move(cb));
-        assert(inserted);
-        (void)iter;
-        (void)inserted;
+        bool inserted = _onSocks5Input.emplace(socks5Id, std::move(onInput)).second;
+        if(!inserted)
+        {
+            // The rendezvous has given this id to a second session, and nothing tells the two apart:
+            // the tunnel is closed and both clients reconnect. The elder session is closed here, and
+            // its own close makes the rendezvous close the tunnel.
+            LOGE("rvz-client socks5 " << socks5Id << " opened by a second session, the tunnel is closed");
+
+            activateOnSocks5Closed(socks5Id);
+            return false;
+        }
+
+        _onSocks5Closed.emplace(socks5Id, std::move(onClosed));
+        return true;
     }
 
     /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
-    void RvzClient::subscribeOnSocks5Closed(common::Socks5Id socks5Id, std::function<void()> cb)
-    {
-        auto [iter, inserted] = _onSocks5Closed.emplace(socks5Id, std::move(cb));
-        assert(inserted);
-        (void)iter;
-        (void)inserted;
-    }
-
-    /////////0/////////1/////////2/////////3/////////4/////////5/////////6/////////7
-    void RvzClient::socks5Output(common::Socks5Id socks5Id, std::string data)
+    void RvzClient::socks5Output(common::Socks5Id socks5Id, std::string data, std::function<void()> confirmed)
     {
         std::size_t dataSize = data.size();
-        _rpcsClient.async_call([this, socks5Id, dataSize]()
+        _rpcsClient.async_call([this, socks5Id, dataSize, confirmed = std::move(confirmed)]() mutable
         {
             asio::error_code ec = asio2::get_last_error();
             if(ec)
@@ -268,6 +338,9 @@ namespace entry
                 activateOnSocks5Closed(socks5Id);
                 socks5Close(socks5Id);
             }
+
+            if(confirmed)
+                confirmed();
         }, "entry-socks5-traf", socks5Id, std::move(data));
     }
 
